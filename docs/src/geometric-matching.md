@@ -430,7 +430,7 @@ pcli2 asset similarity \
 
 The `geometric` scores describe how similar the two models are:
 
-- **matchPercentage**: Overall geometric similarity (100% = geometrically identical)
+- **matchPercentage**: How alike the two assets' overall shapes and proportions are. This is not how much geometry they share; `forwardMatchPercentage` and `reverseMatchPercentage` measure that. It is 0 when either of those is under 1%, because the score is not calculated then
 - **forwardMatchPercentage**: How much of the reference asset's geometry exists in the candidate
 - **reverseMatchPercentage**: How much of the candidate asset's geometry exists in the reference
 

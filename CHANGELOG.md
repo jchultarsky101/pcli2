@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-17
+
+### Added
+- Preview metadata inference with `pcli2 asset metadata inference --dry-run`. JSON lists target assets and field names. CSV includes proposed values. The preview applies the same filters as execution and skips field registration and metadata writes, even with `--yes`.
+
+### Security
+- Updated serde_json to 1.0.157 and url to 2.5.9 to resolve four RustSec findings. Dependency audits now also run weekly.
+
 ## [2.8.2] - 2026-10-29
 
 ### Security

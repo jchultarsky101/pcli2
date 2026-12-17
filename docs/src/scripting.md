@@ -196,10 +196,14 @@ non-2xx answer is an error with the server's message and the usual exit code.
 Preview destructive or bulk operations without changing anything on the
 server. Supported by `asset delete`, `folder delete`, `report delete`,
 `tenant metadata delete`, `tenant metadata rename`, `asset create`,
-`asset create-batch`, `folder upload`, `asset move` and
+`asset create-batch`, `folder upload`, `asset metadata inference`, `asset move` and
 `asset resolve-dependency`:
 
 ```bash
+# Save proposed metadata writes without registering fields or updating assets
+pcli2 --no-input asset metadata inference --path /Home/Parts/Reference.stl \
+  --name Material,Cost --threshold 90 --exclusive --dry-run --format json > preview.json
+
 # List exactly which files a batch upload would send, and where
 pcli2 asset create-batch --input "build/*.stl" --folder-path "/Home/CI Builds/" --dry-run
 

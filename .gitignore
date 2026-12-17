@@ -35,3 +35,60 @@ SLACK_ANNOUNCEMENT*.md
 
 # Local code review notes (not committed)
 /REVIEW-*.md
+
+# Coverage output from llvm-cov and tarpaulin
+/coverage/
+lcov.info
+tarpaulin-report.html
+*.profdata
+
+# Local PCLI2 configuration, development keyring and caches
+.pcli2/
+/config.yml
+/config.yaml
+dev_credentials.json
+/cache/
+metadata_cache.json
+tenant_cache_*.json
+update-check.json
+
+# Environment overrides and credentials. Keep sanitized templates available.
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+.envrc
+*.local
+.aws/
+.ssh/
+credentials.json
+secrets.json
+secrets.yml
+secrets.yaml
+tokens.json
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Local exports and logs. Allow intentional fixtures under tests/fixtures.
+/exports/
+/reports/
+/*.csv
+/*.xlsx
+/*.jsonl
+/preview.json
+shared-tenants.csv
+*.log
+/logs/
+
+# Editor settings, scratch files and backups
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+*.bak

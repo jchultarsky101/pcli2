@@ -197,14 +197,19 @@ pcli2 asset metadata delete --path "/Home/Folder/Model.stl" --name "Material,Wei
 
 ### Metadata Inference
 
-Metadata inference automatically applies metadata from a reference asset to geometrically similar assets. This feature helps you efficiently propagate metadata across similar assets, reducing manual work and ensuring consistency in your asset database:
+Preview which similar assets would receive the reference model’s fields.
+Check `planned_assets` and `fields_to_copy` before running the second command,
+which writes immediately. See [Metadata Inference](metadata-inference.md) for folder filtering and CSV output.
 
 ```bash
-# Apply specific metadata fields from a reference asset to similar assets
+# Preview Material and Cost without writing
+pcli2 asset metadata inference --path /Home/Folder/ReferenceModel.stl --name "Material,Cost" --threshold 85.0 --dry-run --format json
+
+# Apply after reviewing the preview
 pcli2 asset metadata inference --path /Home/Folder/ReferenceModel.stl --name "Material,Cost" --threshold 85.0
 
-# Several fields, repeating --name, with a looser threshold
-pcli2 asset metadata inference --path /Home/Folder/ReferenceModel.stl --name "Material" --name "Finish" --name "Supplier" --threshold 80.0
+# Preview several fields with a looser threshold
+pcli2 asset metadata inference --path /Home/Folder/ReferenceModel.stl --name "Material" --name "Finish" --name "Supplier" --threshold 80.0 --dry-run
 ```
 
 The metadata operations help you efficiently manage your asset metadata, whether you need to add, update, retrieve, or delete specific metadata fields, or propagate metadata across geometrically similar assets.

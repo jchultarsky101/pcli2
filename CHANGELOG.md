@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.9.0] - 2026-12-17
+## [2.9.1] - 2026-12-17
+
+### Fixed
+- Build Apple Silicon binaries on macOS 15. The retired macOS 14 runner prevented publication of 2.9.0. This release includes the following changes since 2.8.2.
 
 ### Added
 - Preview metadata inference with `pcli2 asset metadata inference --dry-run`. JSON lists target assets and field names. CSV includes proposed values. The preview applies the same filters as execution and skips field registration and metadata writes, even with `--yes`.

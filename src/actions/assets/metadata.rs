@@ -70,10 +70,12 @@ pub async fn metadata_inference(sub_matches: &ArgMatches) -> Result<(), CliError
 
     // Check if the reference asset has any of the requested metadata fields BEFORE performing expensive geometric search
     let reference_metadata = reference_asset.metadata();
+    let mut metadata = std::collections::HashMap::new();
     let mut available_fields = Vec::new();
     if let Some(asset_metadata) = reference_metadata {
         for field_name in &metadata_names {
-            if asset_metadata.get(field_name).is_some() {
+            if let Some(value) = asset_metadata.get(field_name) {
+                metadata.insert(field_name.clone(), serde_json::Value::String(value.clone()));
                 available_fields.push(field_name.clone());
             }
         }
@@ -94,7 +96,8 @@ pub async fn metadata_inference(sub_matches: &ArgMatches) -> Result<(), CliError
         .geometric_search(&tenant.uuid, &reference_asset.uuid(), threshold, &[])
         .await?;
 
-    let mut assets_updated = Vec::new();
+    let dry_run = sub_matches.get_flag(crate::commands::params::PARAMETER_DRY_RUN);
+    let mut targets = Vec::new();
 
     // Extract the parent folder path from the reference asset
     let reference_parent_folder_path = {
@@ -134,45 +137,48 @@ pub async fn metadata_inference(sub_matches: &ArgMatches) -> Result<(), CliError
             }
         }
 
-        // Create a new metadata map with only the specified fields from the reference asset
-        let mut new_metadata_map = std::collections::HashMap::new();
+        targets.push(match_result.asset);
+    }
 
-        if let Some(asset_metadata) = reference_metadata {
-            for field_name in &available_fields {
-                if let Some(value) = asset_metadata.get(field_name) {
-                    new_metadata_map
-                        .insert(field_name.clone(), serde_json::Value::String(value.clone()));
-                }
-            }
-        }
-
-        // Update the similar asset with the copied metadata with automatic registration of new keys
-        if !new_metadata_map.is_empty() {
+    if !dry_run {
+        for target in &targets {
             api.update_asset_metadata_with_registration(
                 &tenant.uuid,
-                &match_result.asset.uuid,
-                &new_metadata_map,
+                &target.uuid,
+                &metadata,
                 None,
             )
             .await?;
-
-            // Track which assets were updated
-            assets_updated.push((match_result.asset.path.clone(), new_metadata_map.clone()));
         }
     }
 
     // Create a response structure to output the results. `fields_copied`
     // reports the fields that were actually copied (present on the reference
     // asset), not everything that was requested.
-    let response = serde_json::json!({
-        "reference_asset_path": asset_path,
-        "reference_asset_uuid": reference_asset.uuid(),
-        "threshold": threshold,
-        "fields_requested": metadata_names,
-        "fields_copied": available_fields,
-        "assets_updated": assets_updated.len(),
-        "updated_assets": assets_updated
-    });
+    let response = if dry_run {
+        serde_json::json!({
+            "dry_run": true,
+            "reference_asset_path": asset_path,
+            "reference_asset_uuid": reference_asset.uuid(),
+            "threshold": threshold,
+            "fields_requested": metadata_names,
+            "fields_to_copy": available_fields,
+            "assets_updated": 0,
+            "planned_assets": targets.iter().map(|asset| serde_json::json!({
+                "uuid": asset.uuid, "path": asset.path
+            })).collect::<Vec<_>>()
+        })
+    } else {
+        serde_json::json!({
+            "reference_asset_path": asset_path,
+            "reference_asset_uuid": reference_asset.uuid(),
+            "threshold": threshold,
+            "fields_requested": metadata_names,
+            "fields_copied": available_fields,
+            "assets_updated": targets.len(),
+            "updated_assets": targets.iter().map(|asset| (&asset.path, &metadata)).collect::<Vec<_>>()
+        })
+    };
 
     match format {
         crate::format::OutputFormat::Json(options) => {
@@ -200,14 +206,14 @@ pub async fn metadata_inference(sub_matches: &ArgMatches) -> Result<(), CliError
                 }
             }
 
-            for (candidate_asset_path, metadata_map) in &assets_updated {
-                for (field_name, field_value) in metadata_map {
+            for target in &targets {
+                for (field_name, field_value) in &metadata {
                     if let Err(e) = wtr.serialize([
-                        asset_path,                         // REFERENCE_ASSET_PATH - the reference asset path
-                        candidate_asset_path, // CANDIDATE_ASSET_PATH - the asset that received the metadata
-                        field_name,           // FIELD_NAME
+                        asset_path, // REFERENCE_ASSET_PATH - the reference asset path
+                        &target.path,
+                        field_name,                         // FIELD_NAME
                         field_value.as_str().unwrap_or(""), // FIELD_VALUE
-                        &threshold.to_string(), // THRESHOLD
+                        &threshold.to_string(),             // THRESHOLD
                     ]) {
                         return Err(CliError::from(CliActionError::FormattingError(
                             crate::format::FormattingError::CsvError(e),

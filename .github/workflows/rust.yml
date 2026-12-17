@@ -10,6 +10,8 @@ name: Rust
 # waits for each check name it sees, so a release PR blocked on a duplicate
 # 3-OS matrix that told it nothing the first had not (observed on #107).
 on:
+  schedule:
+    - cron: '17 6 * * 1'
   push:
     branches: [ "main" ]
   pull_request:
@@ -21,6 +23,7 @@ env:
 jobs:
   # Format check
   fmt:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
@@ -31,6 +34,7 @@ jobs:
 
   # Clippy lint check
   clippy:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
@@ -58,6 +62,7 @@ jobs:
   # The oldest toolchain the crate promises to build with (rust-version in Cargo.toml).
   # 1.88 is set by the icu_* crates that idna pulls in through reqwest.
   msrv:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
@@ -72,6 +77,7 @@ jobs:
 
   # Build and test
   build-and-test:
+    if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -100,7 +106,7 @@ jobs:
   # Coverage report (optional, runs on main branch only)
   coverage:
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name != 'schedule' && github.ref == 'refs/heads/main'
     needs: [build-and-test]
     steps:
     - uses: actions/checkout@v7

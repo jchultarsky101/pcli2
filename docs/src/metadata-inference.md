@@ -94,13 +94,24 @@ Start by applying metadata to non-critical fields to understand the matching beh
 pcli2 asset metadata inference --path /Home/Test/Reference.stl --name "TestTag" --threshold 85.0
 ```
 
-### 3. Combine with Geometric Matching
+### 3. Preview the batch before applying it
 
-Use geometric matching first to preview results, then apply metadata inference:
+Use `--dry-run` to search with the same threshold and `--exclusive` folder filter
+as execution. The preview skips the reference asset and never registers fields
+or writes metadata. JSON lists target paths and UUIDs in `planned_assets`.
+Every target would receive the same `fields_to_copy`, limited to requested
+fields present on the reference. CSV shows one row per planned asset and field,
+including its proposed value. Both formats include writes that would repeat an
+existing value.
+
+Removing `--dry-run` runs the search again and applies the results immediately.
+Matches can change between runs. Inference has no confirmation prompt.
+`--yes` cannot override a preview, and `--no-input` suppresses prompts without
+preventing writes. Supply `--dry-run` explicitly for read-only automation.
 
 ```bash
 # Preview matches
-pcli2 asset geometric-match --path /Home/Parts/Reference.stl --threshold 85.0 --format csv
+pcli2 asset metadata inference --path /Home/Parts/Reference.stl --name "Material" --threshold 85.0 --dry-run --format json
 
 # Apply metadata if preview looks good
 pcli2 asset metadata inference --path /Home/Parts/Reference.stl --name "Material" --threshold 85.0

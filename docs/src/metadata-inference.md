@@ -13,16 +13,25 @@ This is particularly useful for applying common metadata like materials, categor
 
 ## Basic Usage
 
-Apply metadata from a reference asset to similar assets:
+Start with a preview. This example limits matches to the same parent folder
+and prints the proposed values without writing them.
 
 ```bash
-pcli2 asset metadata inference --path /Home/Parts/Bolt-M8x20.stl --name "Material" --threshold 90.0
+pcli2 asset metadata inference --path /Home/Parts/Bolt-M8x20.stl \
+  --name Material --threshold 90 --exclusive --dry-run --format csv --headers
+```
+
+Omit `--exclusive` to search across the tenant. To apply the same folder-scoped
+operation, remove `--dry-run`. The command writes without prompting.
+
+```bash
+pcli2 asset metadata inference --path /Home/Parts/Bolt-M8x20.stl --name "Material" --threshold 90 --exclusive
 ```
 
 This command will:
 - Find the asset at `/Home/Parts/Bolt-M8x20.stl`
 - Extract the "Material" metadata field value
-- Find all assets with 90% or higher geometric similarity
+- Find other assets in the same folder with 90% or higher geometric similarity
 - Apply the same "Material" value to all matching assets
 
 ## Specifying Multiple Metadata Fields
@@ -40,7 +49,7 @@ pcli2 asset metadata inference --path /Home/Parts/BaseModel.stl --name "Material
 ## Threshold Values
 
 The threshold parameter controls the similarity requirement for matching assets:
-- **Range**: 0.00 to 100.00
+- **Range**: 0.00 to 100.00 (default 80.0)
 - **Higher values**: More stringent matching (fewer but more similar matches)
 - **Lower values**: More permissive matching (more but less similar matches)
 - **Recommended starting point**: 80.00-85.00 for most use cases

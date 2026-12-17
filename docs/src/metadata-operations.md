@@ -1,6 +1,6 @@
 # Metadata Operations
 
-PCLI2 provides comprehensive metadata operations for managing asset metadata including creating, retrieving, updating, and deleting asset metadata.
+Use these commands to read, add, update, or delete asset metadata. To copy fields to similar assets, start with a [metadata inference preview](metadata-inference.md).
 
 ## Overview
 

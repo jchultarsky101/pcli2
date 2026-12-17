@@ -229,6 +229,22 @@ pcli2 asset metadata create-batch  # Create metadata for multiple assets from a 
 pcli2 asset metadata inference     # Apply metadata from a reference asset to geometrically similar assets
 ```
 
+#### Preview metadata inference
+
+`asset metadata inference` requires a reference `--path` and at least one
+`--name`. Repeat `--name` or separate fields with commas. The default
+`--threshold` is 80.0. Add `--exclusive` to limit matches to the reference
+asset’s immediate folder.
+
+```bash
+pcli2 asset metadata inference --path /Home/Parts/Reference.stl \
+  --name Material,Cost --exclusive --dry-run --format csv --headers
+```
+
+Each row shows a proposed field value. Removing `--dry-run` applies the
+matching fields without a confirmation prompt. See [Metadata Inference](metadata-inference.md)
+for JSON output and filtering rules.
+
 #### Asset Metadata Create-Batch CSV Formats
 
 The `asset metadata create-batch` command accepts two CSV layouts. The layout is auto-detected from the header row (any column starting with `metadata:` selects the UI format), or can be forced with `--csv-format classic|ui`.

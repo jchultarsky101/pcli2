@@ -4,8 +4,8 @@
 //! various search algorithms (geometric, part, visual, text).
 
 use crate::{
-    actions::CliActionError,
-    commands::params::{PARAMETER_FOLDER_PATH, PARAMETER_FUZZY, PARAMETER_PATH, PARAMETER_UUID},
+    actions::{folders::SelectedFolder, CliActionError},
+    commands::params::{PARAMETER_FUZZY, PARAMETER_PATH, PARAMETER_UUID},
     configuration::Configuration,
     error::CliError,
     error_utils,
@@ -162,23 +162,6 @@ fn under_progress<F: FnOnce()>(progress: Option<&indicatif::MultiProgress>, f: F
     }
 }
 
-/// The UUIDs of the folders named on the command line, for the server-side
-/// `folderIds` search filter. The tenant root has no UUID and means "no filter".
-async fn resolve_exclusive_folder_ids(
-    api: &mut PhysnaApiClient,
-    tenant: &crate::model::Tenant,
-    folder_paths: &[String],
-) -> Result<Vec<Uuid>, CliError> {
-    let mut ids = Vec::with_capacity(folder_paths.len());
-    for path in folder_paths {
-        if crate::model::normalize_path(path) == "/" {
-            return Ok(Vec::new());
-        }
-        ids.push(crate::actions::folders::resolve_folder_uuid_by_path(api, tenant, path).await?);
-    }
-    Ok(ids)
-}
-
 /// Running tally of per-asset search outcomes across a folder match run.
 #[derive(Debug, Default, Clone, Copy)]
 struct SearchOutcomes {
@@ -308,25 +291,16 @@ fn finish_search_outcomes(outcomes: &SearchOutcomes) -> Result<(), CliError> {
 async fn count_subfolders(
     api: &mut PhysnaApiClient,
     tenant_uuid: &Uuid,
-    folder_paths: &[String],
+    folders: &[SelectedFolder],
 ) -> usize {
-    let Ok(hierarchy) = crate::folder_cache::FolderCache::get_or_fetch(api, tenant_uuid).await
-    else {
+    let Ok(tree) = crate::folder_cache::FolderCache::get_or_fetch(api, tenant_uuid).await else {
         return 0;
     };
-
-    folder_paths
+    folders
         .iter()
-        .map(|folder_path| {
-            let normalized = crate::model::normalize_path(folder_path);
-            if normalized == "/" {
-                return hierarchy.root_uuids.len();
-            }
-            let lookup = normalized.strip_prefix('/').unwrap_or(&normalized);
-            hierarchy
-                .get_folder_by_path(lookup)
-                .map(|node| node.children.len())
-                .unwrap_or(0)
+        .map(|folder| match folder.id {
+            None => tree.root_uuids.len(),
+            Some(id) => tree.nodes.get(&id).map_or(0, |node| node.children.len()),
         })
         .sum()
 }
@@ -352,7 +326,7 @@ async fn count_subfolders(
 async fn collect_assets_in_folders(
     api: &mut PhysnaApiClient,
     tenant_uuid: &Uuid,
-    folder_paths: &[String],
+    folders: &[SelectedFolder],
     recursive: bool,
     show_progress: bool,
 ) -> Result<Option<std::collections::HashMap<Uuid, crate::model::Asset>>, CliError> {
@@ -367,7 +341,8 @@ async fn collect_assets_in_folders(
         None
     };
 
-    for folder_path in folder_paths {
+    for folder in folders {
+        let folder_path = &folder.label;
         trace!(
             "Listing assets for folder path: {} (recursive: {})",
             folder_path,
@@ -377,18 +352,14 @@ async fn collect_assets_in_folders(
             let path_label = folder_path.clone();
             let progress = scan_progress.as_ref();
             let result = api
-                .list_assets_by_parent_folder_path_recursive(
-                    tenant_uuid,
-                    folder_path.as_str(),
-                    |scanned, total, assets| {
-                        if let Some(progress) = progress {
-                            progress.set_message(format!(
-                                "Scanning {}: {}/{} folders, {} assets found",
-                                path_label, scanned, total, assets
-                            ));
-                        }
-                    },
-                )
+                .list_assets_in_subtree(tenant_uuid, folder.id, |scanned, total, assets| {
+                    if let Some(progress) = progress {
+                        progress.set_message(format!(
+                            "Scanning {}: {}/{} folders, {} assets found",
+                            path_label, scanned, total, assets
+                        ));
+                    }
+                })
                 .await;
 
             // Clear the spinner before any error reaches the terminal. It redraws
@@ -401,7 +372,7 @@ async fn collect_assets_in_folders(
             }
             result?
         } else {
-            api.list_assets_by_parent_folder_path(tenant_uuid, folder_path.as_str())
+            api.list_assets_by_parent_folder_uuid(tenant_uuid, folder.id.as_ref())
                 .await?
         };
 
@@ -415,7 +386,7 @@ async fn collect_assets_in_folders(
         progress.finish_and_clear();
         eprintln!(
             "Scanned {} folder path(s), found {} asset(s) to match",
-            folder_paths.len(),
+            folders.len(),
             all_assets.len()
         );
     }
@@ -428,7 +399,7 @@ async fn collect_assets_in_folders(
         let subfolders = if recursive {
             0
         } else {
-            count_subfolders(api, tenant_uuid, folder_paths).await
+            count_subfolders(api, tenant_uuid, folders).await
         };
 
         if subfolders > 0 {
@@ -1435,18 +1406,10 @@ pub(crate) fn reference_asset_response(
     }
 }
 
-/// Whether `path` is inside one of the folders named on the command line.
-fn within_any_folder(folder_paths: &[String], path: &str) -> bool {
-    let path = crate::model::normalize_path(path);
-    folder_paths.iter().any(|folder_path| {
-        crate::model::path_is_within_folder(&path, crate::model::normalize_path(folder_path))
-    })
-}
-
 /// What a folder match run found, ready for its report.
 struct FolderSearchRun<R: serde::Serialize + serde::de::DeserializeOwned> {
     tenant: crate::model::Tenant,
-    folder_paths: Vec<String>,
+    folder_labels: Vec<String>,
     threshold: f64,
     exclusive: bool,
     /// Every unique pair, ordered by the unordered pair key.
@@ -1483,16 +1446,7 @@ async fn search_folders<M: FolderMatch>(
     let mut api = PhysnaApiClient::try_default()?;
     let tenant = get_tenant(&mut api, sub_matches, &configuration).await?;
 
-    let folder_paths: Vec<String> = crate::actions::utils::split_list_values(
-        sub_matches
-            .get_many::<String>(PARAMETER_FOLDER_PATH)
-            .ok_or(CliError::MissingRequiredArgument(
-                PARAMETER_FOLDER_PATH.to_string(),
-            ))?
-            .cloned()
-            .collect::<Vec<String>>(),
-    );
-
+    let folders = crate::actions::folders::selected_folders(&mut api, &tenant, sub_matches).await?;
     let threshold = crate::actions::utils::threshold_from_args(sub_matches);
     let exclusive = sub_matches.get_flag("exclusive");
     // clap's parser already holds --concurrent to 1-10.
@@ -1503,11 +1457,9 @@ async fn search_folders<M: FolderMatch>(
     let show_progress = crate::terminal::show_progress(sub_matches);
     let recursive = sub_matches.get_flag(crate::commands::params::PARAMETER_RECURSIVE);
 
-    // With --exclusive the server pre-filters to these folders and their subfolders,
-    // so tenant-wide result pages are no longer downloaded only to be discarded.
-    // The client-side path check on each match still decides the exact set.
-    let exclusive_folder_ids: Vec<Uuid> = if exclusive {
-        resolve_exclusive_folder_ids(&mut api, &tenant, &folder_paths).await?
+    // The server accepts folder IDs, except root which has no UUID.
+    let exclusive_folder_ids: Vec<Uuid> = if exclusive && folders.iter().all(|f| f.id.is_some()) {
+        folders.iter().filter_map(|f| f.id).collect()
     } else {
         Vec::new()
     };
@@ -1523,7 +1475,10 @@ async fn search_folders<M: FolderMatch>(
             let fingerprint = crate::checkpoint::Fingerprint::new(
                 kind.name(),
                 tenant.uuid,
-                &folder_paths,
+                &folders
+                    .iter()
+                    .map(|f| f.id.map(|id| id.to_string()).unwrap_or_else(|| "/".into()))
+                    .collect::<Vec<_>>(),
                 recursive,
                 exclusive,
                 threshold,
@@ -1536,24 +1491,19 @@ async fn search_folders<M: FolderMatch>(
         None => (None, std::collections::HashMap::new()),
     };
 
-    let all_assets = match collect_assets_in_folders(
-        &mut api,
-        &tenant.uuid,
-        &folder_paths,
-        recursive,
-        show_progress,
-    )
-    .await?
-    {
-        Some(assets) => assets,
-        None => {
-            // Nothing to search, so nothing to resume.
-            if let Some(cp) = &checkpoint {
-                cp.finish();
+    let all_assets =
+        match collect_assets_in_folders(&mut api, &tenant.uuid, &folders, recursive, show_progress)
+            .await?
+        {
+            Some(assets) => assets,
+            None => {
+                // Nothing to search, so nothing to resume.
+                if let Some(cp) = &checkpoint {
+                    cp.finish();
+                }
+                return Ok(None);
             }
-            return Ok(None);
-        }
-    };
+        };
 
     if let Some(cp) = &checkpoint {
         let reusable = all_assets
@@ -1589,7 +1539,16 @@ async fn search_folders<M: FolderMatch>(
     // Shared stop signal, so one terminal failure does not have to be rediscovered
     // by every remaining asset.
     let abort = std::sync::Arc::new(SearchAbort::default());
-    let folder_paths_shared = std::sync::Arc::new(folder_paths.clone());
+    // Search results can omit folderId or contain outdated display paths.
+    // The UUID set from the contents endpoint defines the scan exactly.
+    let selected_assets = exclusive.then(|| {
+        std::sync::Arc::new(
+            all_assets
+                .keys()
+                .copied()
+                .collect::<std::collections::HashSet<_>>(),
+        )
+    });
 
     // Each task yields the records its asset contributed, plus why it contributed
     // none if it failed - so an asset with no matches can be told apart from one
@@ -1603,7 +1562,7 @@ async fn search_folders<M: FolderMatch>(
         let tenant_name = tenant.name.clone();
         let asset_uuid = *asset_uuid;
         let asset = asset.clone();
-        let folder_paths = folder_paths_shared.clone();
+        let selected_assets = selected_assets.clone();
         let multi_progress = multi_progress.clone();
         let abort = abort.clone();
         let ui_base_url = ui_base_url.clone();
@@ -1669,12 +1628,12 @@ async fn search_folders<M: FolderMatch>(
 
                     let reference = reference_asset_response(&asset, asset_uuid, tenant_uuid);
                     let base_url = ui_base_url.trim_end_matches('/');
-                    let reference_in_folders = within_any_folder(&folder_paths, &asset.path());
+
                     let mut records = Vec::new();
                     for mut found in matches {
                         let candidate_uuid = found.candidate().uuid;
                         // An asset always matches itself.
-                        if candidate_uuid == asset_uuid {
+                        if candidate_uuid == asset_uuid || selected_assets.as_ref().is_some_and(|ids| !ids.contains(&candidate_uuid)) {
                             continue;
                         }
                         let comparison_url = crate::ui_url::compare_url(
@@ -1686,13 +1645,6 @@ async fn search_folders<M: FolderMatch>(
                             found.comparison(kind),
                         );
                         found.set_comparison_url(comparison_url);
-                        // --exclusive: both assets must be in the named folders.
-                        if exclusive
-                            && !(reference_in_folders
-                                && within_any_folder(&folder_paths, &found.candidate().path))
-                        {
-                            continue;
-                        }
                         records.push(found.into_record(reference.clone()));
                     }
 
@@ -1820,7 +1772,7 @@ async fn search_folders<M: FolderMatch>(
 
     Ok(Some(FolderSearchRun {
         tenant,
-        folder_paths,
+        folder_labels: folders.into_iter().map(|f| f.label).collect(),
         threshold,
         exclusive,
         records,
@@ -1899,7 +1851,7 @@ pub async fn geometric_match_folder(sub_matches: &ArgMatches) -> Result<(), CliE
         let mut summary = vec![
             ("Report".to_string(), "Folder geometric match".to_string()),
             ("Tenant".to_string(), run.tenant.name.clone()),
-            ("Folders".to_string(), run.folder_paths.join(", ")),
+            ("Folders".to_string(), run.folder_labels.join(", ")),
             ("Threshold".to_string(), format!("{:.2}%", run.threshold)),
             (
                 "Both assets in these folders (--exclusive)".to_string(),

@@ -32,7 +32,7 @@ enabled. Run `pcli2 tenant use` or pass `--tenant` to the command. If only one
 tenant is enabled, PCLI2 uses it automatically unless you have a saved selection
 or an override.
 
-**A folder path is "not found" but exists**: the folder cache may predate the
+**A folder path is "not found" but exists**: check capitalization first. The optional root prefix is exactly `/Home`. A suggested path is never selected automatically. The folder cache may predate the
 folder; add `--reload` to `folder list` or `asset list`, or run
 `pcli2 cache clear`.
 

@@ -213,6 +213,11 @@ COVERED_ASSETS,TOTAL_ASSETS,COVERAGE_PERCENT
 16143,23580,68.5
 ```
 
+For `tenant metadata missing`, use `--folder-uuid` in place of `--folder-path`
+to select by ID. The API accepts only a comma-separated list of paths, so
+this filter requires unique paths without commas. Omit the filter to search
+the entire tenant.
+
 Demo assets uploaded by Physna are excluded from both `coverage` and `missing`.
 
 ## Advanced Metadata Workflow: Export, Modify, Reimport

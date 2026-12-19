@@ -312,14 +312,20 @@ pub fn folder_uuid_parameter() -> Arg {
         .help("Folder UUID")
 }
 
-/// Create the path parameter.
+/// Validate a remote path without changing the display label.
+pub(crate) fn remote_path(raw: &str) -> Result<String, String> {
+    crate::model::validate_remote_path(raw)?;
+    Ok(raw.to_owned())
+}
+
 pub fn folder_path_parameter() -> Arg {
     Arg::new(PARAMETER_FOLDER_PATH)
         .short('p')
         .long(PARAMETER_FOLDER_PATH)
+        .value_parser(crate::commands::params::remote_path)
         .num_args(1)
         .required(true)
-        .help("Folder path (e.g., /Home/Child/Grandchild)")
+        .help("Case-sensitive folder path (e.g., /Home/Child/Grandchild)")
 }
 
 /// Create the reload parameter.
@@ -344,7 +350,7 @@ pub fn parent_folder_uuid_parameter() -> Arg {
 /// Create the parent folder path parameter.
 pub fn parent_folder_path_parameter() -> Arg {
     Arg::new(PARAMETER_PARENT_FOLDER_PATH)
-        .long(PARAMETER_PARENT_FOLDER_PATH)
+        .long(PARAMETER_PARENT_FOLDER_PATH).value_parser(crate::commands::params::remote_path)
         .num_args(1)
         .required(true)
         .help("Parent folder path where the new folder will be created (e.g., /Home/Child/Grandchild)")
@@ -379,6 +385,7 @@ pub fn reference_uuid_parameter() -> Arg {
 pub fn reference_path_parameter() -> Arg {
     Arg::new(PARAMETER_REFERENCE_PATH)
         .long(PARAMETER_REFERENCE_PATH)
+        .value_parser(crate::commands::params::remote_path)
         .num_args(1)
         .required(false) // used in a group with --reference-uuid
         .help("Reference (source) asset path (e.g., /Home/Child/part.stl)")
@@ -398,6 +405,7 @@ pub fn candidate_uuid_parameter() -> Arg {
 pub fn candidate_path_parameter() -> Arg {
     Arg::new(PARAMETER_CANDIDATE_PATH)
         .long(PARAMETER_CANDIDATE_PATH)
+        .value_parser(crate::commands::params::remote_path)
         .num_args(1)
         .required(false) // used in a group with --candidate-uuid
         .help("Candidate (target) asset path (e.g., /Home/Child/part.stl)")
@@ -432,7 +440,7 @@ pub fn target_uuid_parameter() -> Arg {
 /// The path of the asset a missing dependency is resolved with.
 pub fn target_path_parameter() -> Arg {
     Arg::new(PARAMETER_TARGET_PATH)
-        .long(PARAMETER_TARGET_PATH)
+        .long(PARAMETER_TARGET_PATH).value_parser(crate::commands::params::remote_path)
         .num_args(1)
         .required(false) // used in a group with --target-uuid
         .help("Path of the existing asset to stand in for the missing dependency (e.g., /Home/Child/part.stl)")
@@ -507,9 +515,10 @@ pub fn path_parameter() -> Arg {
     Arg::new(PARAMETER_PATH)
         .short('p')
         .long(PARAMETER_PATH)
+        .value_parser(crate::commands::params::remote_path)
         .num_args(1)
         .required(false)
-        .help("Resource path (e.g., /Home/Folder/Asset.stl)")
+        .help("Case-sensitive resource path (e.g., /Home/Folder/Asset.stl)")
 }
 
 /// Create the refresh parameter.

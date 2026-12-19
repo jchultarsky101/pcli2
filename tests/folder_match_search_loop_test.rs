@@ -439,3 +439,44 @@ fn visual_match_exclusive_sends_a_filter_the_api_accepts() {
         search.assert();
     }
 }
+
+#[test]
+fn uuid_exclusive_matches_use_asset_ids_without_a_path_lookup() {
+    for kind in KINDS {
+        let mut cli = MockCli::new();
+        let listing = cli.folders(&[]).expect(0);
+        let assets = cli.assets_in(
+            Some(id(PARTS)),
+            &[
+                asset_json(id(1), "Renamed/a.stl", "finished", false),
+                asset_json(id(2), "Renamed/b.stl", "finished", false),
+            ],
+        );
+        let _searches = [
+            finds(&mut cli, kind, 1, &[(2, 99.0), (OUTSIDE, 95.0)]),
+            finds(&mut cli, kind, 2, &[(1, 99.0)]),
+        ];
+        let result = cli
+            .cmd()
+            .args([
+                "folder",
+                kind.command,
+                "--folder-uuid",
+                &id(PARTS).to_string(),
+                "--exclusive",
+                "--format",
+                "csv",
+            ])
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{}", stderr(&result));
+        let csv = stdout(&result);
+        assert_eq!(csv.lines().count(), 1, "{csv}");
+        assert!(
+            csv.contains(&id(1).to_string()) && csv.contains(&id(2).to_string()),
+            "{csv}"
+        );
+        assets.assert();
+        listing.assert();
+    }
+}

@@ -28,7 +28,19 @@ pub struct FolderCache {
     // Removed unused base field since we're not using BaseCache directly
 }
 
+tokio::task_local! {
+    // A write must never select a folder from an earlier command's disk cache.
+    // Batch rows can share the tree fetched during this command.
+    static WRITE_TREE: std::cell::RefCell<Option<(Uuid, FolderHierarchy)>>;
+}
+
 impl FolderCache {
+    pub async fn with_fresh_tree<F: std::future::Future>(operation: F) -> F::Output {
+        WRITE_TREE
+            .scope(std::cell::RefCell::new(None), operation)
+            .await
+    }
+
     /// Get the cache directory path
     ///
     /// In a test environment (when PCLI2_TEST_CACHE_DIR is set), it uses that directory.
@@ -67,6 +79,14 @@ impl FolderCache {
     /// * `Some(FolderHierarchy)` - If a valid cache file exists for the tenant and hasn't expired
     /// * `None` - If no cache file exists, is expired, or if deserialization fails
     pub fn load(tenant_uuid: &Uuid) -> Option<FolderHierarchy> {
+        if let Ok(tree) = WRITE_TREE.try_with(|slot| {
+            slot.borrow()
+                .as_ref()
+                .filter(|(id, _)| id == tenant_uuid)
+                .map(|(_, tree)| tree.clone())
+        }) {
+            return tree;
+        }
         let cache_file = Self::get_cache_file_path(tenant_uuid.to_string());
         tracing::debug!(
             "Attempting to load folder hierarchy from cache file: {:?}",
@@ -136,6 +156,8 @@ impl FolderCache {
         tenant_uuid: &Uuid,
         hierarchy: &FolderHierarchy,
     ) -> Result<(), Box<dyn std::error::Error>> {
+        let _ = WRITE_TREE
+            .try_with(|slot| *slot.borrow_mut() = Some((*tenant_uuid, hierarchy.clone())));
         let serialized = serde_json::to_vec(&CachedHierarchy {
             schema_version: FOLDER_CACHE_SCHEMA_VERSION,
             hierarchy: hierarchy.clone(),
@@ -177,19 +199,7 @@ impl FolderCache {
             return Ok(cached);
         }
 
-        // If not in cache, fetch from API. Only an API failure can fail this: a
-        // cache that cannot be read is a miss, and one that cannot be written is
-        // logged and ignored.
-        let hierarchy = FolderHierarchy::build_from_api(client, tenant_uuid)
-            .await
-            .map_err(|crate::folder_hierarchy::FolderHierarchyError::ApiError(e)| e)?;
-
-        // Save to cache
-        if let Err(e) = Self::save(tenant_uuid, &hierarchy) {
-            tracing::warn!("Failed to cache folder hierarchy: {}", e);
-        }
-
-        Ok(hierarchy)
+        Self::refresh(client, tenant_uuid).await
     }
 
     /// Refresh the cache for a specific tenant (force fetch from API)
@@ -220,6 +230,27 @@ impl FolderCache {
         Ok(hierarchy)
     }
 
+    /// Resolve against a single snapshot, refreshing a cached miss once.
+    /// The returned tree also supplies children, subtrees and spelling suggestions.
+    pub(crate) async fn resolve_path(
+        client: &mut crate::physna_v3::PhysnaApiClient,
+        tenant: &Uuid,
+        path: &str,
+        reload: bool,
+    ) -> Result<(FolderHierarchy, Option<Uuid>), crate::physna_v3::ApiError> {
+        if !reload {
+            if let Some(tree) = Self::load(tenant) {
+                if let Some(node) = tree.resolve_path(path)? {
+                    let id = *node.uuid();
+                    return Ok((tree, Some(id)));
+                }
+            }
+        }
+        let tree = Self::refresh(client, tenant).await?;
+        let id = tree.resolve_path(path)?.map(|node| *node.uuid());
+        Ok((tree, id))
+    }
+
     /// Invalidate cache for a specific tenant
     ///
     /// This method removes the cached folder hierarchy for the specified tenant.
@@ -231,6 +262,7 @@ impl FolderCache {
     /// * `Ok(())` - If the cache was successfully invalidated or didn't exist
     /// * `Err` - If there was an error during file operations
     pub fn invalidate(tenant_id: &str) -> Result<(), Box<dyn std::error::Error>> {
+        let _ = WRITE_TREE.try_with(|slot| slot.borrow_mut().take());
         let cache_file = Self::get_cache_file_path(tenant_id);
         if cache_file.exists() {
             fs::remove_file(cache_file)?;

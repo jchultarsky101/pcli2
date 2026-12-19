@@ -8,10 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- Folder matches with `--exclusive` now accept the same path capitalization as folder lookup. Excel and CSV geometric match reports preserve original metadata names when uppercasing would give two fields the same header.
+- Excel and CSV geometric match reports preserve original metadata names when uppercasing would give two fields the same header.
 - Excel reports are saved on a thread with its own 8 MiB stack. Saving could overflow the 1 MiB main thread on Windows once zip was updated to 9.7.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
+- Metadata inference accepts a reference asset UUID. Exclusive inference verifies folder membership by asset UUID before writing.
 - Commands automatically use the only enabled tenant when no override or saved selection exists. `tenant use` saves that tenant without prompting. Named environments still require explicit selection.
 - **Dependencies** - clap 4.6.10, clap_complete 4.6.12, clap_mangen 0.3.4, bytes 1.12.2, inquire 0.9.5, zip 9.7.3 and rand 0.10.4.
 
@@ -32,11 +35,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dependencies** - zip 9.1 (with zstd 0.14.3), rust_xlsxwriter 0.101, rustls 0.23.46, rustls-webpki 0.103.16 and tokio 1.54.1, clearing RustSec advisories published since 2.8.1. The zip advisories concern its own extraction helpers, which pcli2 does not call: `asset download` unpacks archives itself and already skipped entries that lead outside the download directory. No command's output changes.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **API specification snapshot** - Refreshed for Physna's 1.0.40 specification. Asset upload now lists documents, 2D drawings, archives and more 3D formats among the accepted files; pcli2 leaves that check to the server, so those files upload as they are. Without the refresh the weekly specification check would fail.
 
 ## [2.8.1] - 2026-10-08
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **API specification snapshot** - Refreshed for Physna's 2026-10-08 changes (still labelled 1.0.39): a server-side text search export endpoint, a `totalExact` paging field, NIIN selection for Part Finder reports, and NSN candidate schemas no endpoint uses yet. pcli2 uses none of them; no command's behaviour changes. Without the refresh the weekly specification check would fail.
 
 ## [2.8.0] - 2026-10-08
@@ -51,6 +58,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Weekly API specification check** - The check failed on 2026-10-05 because Physna's documentation server returned an empty page for longer than the check waited. Behind it, Physna had added optional fields to the recent-failures, tenant settings and volumetric match responses and reworded their descriptions. pcli2 does not use the new fields, and no behaviour changes. The snapshot is refreshed. The check now retries for up to ten minutes and reports an unavailable specification separately from a real API change.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **Dependencies** - thiserror 2.0.21. No command's output changes.
 
 ## [2.7.0] - 2026-09-28
@@ -61,6 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.6.1] - 2026-09-28
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **`config.yml` and `dev_credentials.json` list environments in name order** - They were written in a different order on every save, so a save that changed nothing still changed the file (noisy in a diff or a dotfiles repository). Both are now sorted and written the same way each time; files in any order still load.
 
 ### Fixed
@@ -74,6 +85,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.5.0] - 2026-09-23
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **`env use` brings back the tenant last used in that environment** - Switching environments used to clear the tenant every time, even when re-selecting the active environment, so each switch had to be followed by `tenant use`. Each environment now keeps its own tenant: switching back to one makes its tenant active again (the message names it), and an environment where no tenant was selected yet still starts with none, so a tenant from another environment is never carried over.
 - **`config.yml` is read and written with serde_norway** - serde_yaml, which pcli2 used for its configuration file, is deprecated upstream. serde_norway is its maintained drop-in fork: the same files load, and a saved file is byte-for-byte what pcli2 wrote before (checked against real and hand-edited configurations; the format is now pinned by tests).
 
@@ -85,6 +98,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.4.1] - 2026-09-23
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **Dependencies, major versions** - reqwest 0.13, zip 8, thiserror 2, base64 0.23, rand 0.10, keyring 4 (optional OS-keychain build) and criterion 0.8 (benchmarks). HTTPS still uses the operating system's TLS and certificate store (reqwest 0.13 would default to rustls; pcli2 keeps native TLS). zip no longer includes AES support: Physna never serves password-protected bundles, and it needs a newer Rust than pcli2's minimum. Downloads extract to the same files, and no command's output changes.
 
 ## [2.4.0] - 2026-09-23
@@ -93,6 +108,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`pcli2 tenant usage` reports how much the tenant used Physna** - Searches (by type), compares, downloads, uploads, reports (by type), distinct active users and per-feature counts over a period of UTC days, plus how many assets of each type the tenant holds. The last 30 days by default; `--days`, `--from` and `--to` choose another period of up to 366 days, and `--daily` prints one row per day. CSV and table output have one `CATEGORY,NAME,COUNT` row per number, so a count Physna adds later is a new row rather than a new column. Needs the tenant admin role.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **Dependencies** - clap 4.6.7, clap_complete 4.6.11, uuid 1.26.1, rust_xlsxwriter 0.99.1, dirs 7.0.0, ptree 0.5.2, clap_mangen 0.3.3 and strum 0.28.0. Configuration, cache and credential file locations are unchanged, and so is the output of every command. Dependabot now proposes minor and patch updates monthly, grouped into one pull request; major versions are upgraded by hand.
 
 ## [2.3.0] - 2026-09-23
@@ -144,6 +161,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`asset metadata create-batch` no longer reloads the folder tree for every row under a missing folder** - A folder that does not exist is remembered for the rest of the run.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **`asset metadata create-batch` is faster and never half-applies an unresolvable file** - Every row's asset is looked up first (UUID rows a thousand per request instead of one request each), new fields are registered once, and the rows are then written four at a time (`--concurrent`, 1 to 10; `--concurrent 1` writes strictly in file order). A row that cannot be resolved now stops the batch before anything is written, instead of after the rows above it had been written. Messages, skips and exit codes are otherwise unchanged.
 - **A table by default in a terminal** - When stdout is a terminal and no format was asked for (no `--format`, no `PCLI2_FORMAT`), commands that can print CSV show a table instead of one long line of JSON. Output that goes to a pipe or a file is JSON exactly as before, so scripts are unaffected; `--format json` gives JSON in the terminal too. The streaming folder match reports keep their formats. `env list` now lists environments in alphabetical order.
 - **Exit codes** - A request the server keeps answering with 429 or a 5xx after every retry exits 69 (temporary failure, try again later) instead of 102. A connection lost mid-download exits 101 (network) instead of 102. `asset dependency-diff` and `asset resolve-dependency` exit with the real cause (100 for an expired login, 101 for the network, ...) instead of always 67 when one of their input assets could not be resolved.
@@ -177,6 +196,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`pcli2 report` manages report jobs** - A new command group for the server-side reports (duplication, simplification, custom). `report list [--type] [--status] [--limit]` (newest first; CSV `ID,NAME,TYPE,STATUS,PROGRESS,GROUPS,MIN_THRESHOLD,MAX_THRESHOLD,CREATED_AT,UPDATED_AT,CREATOR`), `report get --id`, `report download --id --format csv|xlsx [-o PATH]` (only a COMPLETED report; the file is streamed through a temporary file like an asset download; the default name is the report's name or id plus the extension), `report diagnose --id` (why a report failed, same shape and exit codes as `asset diagnose`), `report delete --id` (confirms unless `--yes`, `--dry-run`), and `report create` for a duplication report over `--folder-path` folders (subfolders included; `--exclude-folder-path`, `--extension`, `--exclude-assemblies`, `--exclude-exact-duplicates`, `--include-home`, thresholds default 80 to 100). `--wait` polls until the report is COMPLETED, FAILED or CANCELLED (progress on stderr; a credential failure stops at once, any other polling error is retried up to three times in a row) and a report that ended FAILED or CANCELLED exits 69 with a pointer to `report diagnose`. `tenant failures` already listed failed reports; their ids now have somewhere to go.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **`tenant metadata list` JSON carries each field's `id`** - The registry listing always sent ids; the client now reads them, since rename and delete address a field by id. The CSV and tree output are unchanged.
 - **Dependencies are read by asset ID** - `asset dependencies`, `folder dependencies` and `asset dependency-diff` now use `GET /tenants/{tenantId}/assets/{assetId}/dependencies-by-id`, which looks the asset up by its stored path on the server, so the lookup keeps working after a folder is moved or renamed. The path-based `/assets/{assetPath}/dependencies` endpoint the commands used is deprecated in Physna's specification. Output is unchanged in every format. The client now also reads each dependency's `status` (`matched`, `resolved`, `missing`) and never asks the API about a missing dependency's children (it has no asset, so the only UUID to ask about was the nil one).
 
@@ -201,6 +222,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Exit code 68 (service unavailable) is documented** - It was defined but unused outside `doctor`; `asset diagnose` now uses it for a feature the deployment does not have.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **`asset similarity` CSV carries every volumetric field** - The API's volumetric block gained the mismatch-volume breakdown, the unmatched holes and the matched-hole distance in 2.0.2, but only the JSON output showed them. CSV now has `MISMATCH_VOLUME_TOTAL_MM3`, `SOURCE_MISS_MM3`, `TARGET_MISS_MM3`, `SOURCE_HOLE_MISS_MM3`, `TARGET_HOLE_MISS_MM3`, `MATCHED_HOLE_CENTER_DISTANCE_TOTAL_MM`, `SOURCE_HOLE_MISSES` and `TARGET_HOLE_MISSES` (the last two are counts; the holes themselves are JSON-only) after `VOLUMETRIC_MATCH_PERCENTAGE`. Every volumetric cell is empty, not `0`, when the tenant has no volumetric scoring or the API did not report that field. The `REFERENCE_ASSET_UUID`, `CANDIDATE_ASSET_UUID` and `COMPARISON_URL` columns moved right accordingly: read CSV columns by header name.
 - **The spec review found no drift** - The live OpenAPI specification is identical to the snapshot refreshed in 2.0.2, so no existing command changed. The three failure endpoints (`failure-diagnostics`, `failure-diagnostics/availability`, `failures`) and their enumerations are now covered by the contract tests and the weekly drift check.
 
@@ -213,6 +236,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`cargo audit` passes again** - rustls 0.23.43 carried RUSTSEC-2026-0285 (TLS 1.3 handshake messages accepted across encryption level boundaries). The lockfile pins 0.23.45. No other dependency moved.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **Volumetric match scores carry everything the API now returns** - `asset similarity` output includes the new optional volumetric fields when the tenant has volumetric scoring enabled: `sourceHoleMisses`, `targetHoleMisses`, `matchedHoleCenterDistanceTotalMm` and `mismatchVolumeMm3`. Existing fields and the CSV columns are unchanged.
 - **The OpenAPI snapshot is refreshed** to the current live specification, so the contract tests cover the current shapes. Besides the reprocess and volumetric changes above, the update touches only endpoints pcli2 does not call (reports, activity metrics, mold analysis, the viewer) and adds three new ones (`assets/existing-paths`, `assets/without-labels`, `labeling-coverage`).
 
@@ -249,6 +274,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.27.0] - 2026-09-05
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **One name per concept: `-i/--input` and `-o/--output`** - Every command that reads a local file, directory or glob now takes `--input`: `asset create` (was `--file`), `asset create-batch` (was `--files`), `asset metadata create-batch` (was `--csv-file`), `folder upload` (was `--local-path`), `config import` (was `--file`). Every command that writes takes `-o/--output`: `asset download` (was a bare positional argument), `asset thumbnail` (was `--file`), `folder download` and `folder thumbnails` (gained the `-o` short form). **The old spellings still work** as hidden aliases, and `asset download` still accepts the positional path, so no script breaks; only the help text and documentation changed.
 - **`-q` is now `--quiet`, and `--force` has no short form** - `-f` meant `--format` on about forty commands but `--force` on `folder delete`; `-q` was `--text` on `text-match` while `--quiet` had no short form. `folder delete -f` and `text-match -q` no longer parse; use `--force` and `--text`. These are the only two breaking changes in this release.
 - **A flag that can change nothing now says so** - `--pretty` with CSV, `--headers` with JSON or tree, `--metadata` on `asset similarity`, and format flags on `tenant use` used to be accepted in silence. They still are, but with a warning naming the flag and why it has no effect.
@@ -301,6 +328,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.23.0] - 2026-09-04
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **Listings use the API's maximum page size** - Folders, folder contents, assets, metadata fields, dependencies and users were fetched 200 at a time (searches 100) although the API accepts 1000 per page; a 10,000-folder tenant is now 10 requests instead of 50, and a folder of 20,000 assets 20 instead of 100. Search pages are 500.
 - **`--exclusive` is filtered by the server** - Folder matches with `--exclusive` sent every search tenant-wide and discarded the out-of-scope rows client-side, which on a small folder in a large tenant meant downloading pages of results only to throw them away. The resolved folder UUIDs are now passed as the search's `folderIds` filter (which the API applies to the folders and their subfolders); the client-side check still decides the exact set, so output is unchanged.
 - **`folder delete --force` help says what it does** - The server deletes a folder recursively; `--force` skips pcli2's own "not empty" refusal.
@@ -319,6 +348,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`folder create` prints the new folder's UUID** - It printed nothing, so a script had to resolve the path it had just created.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **Root `--help` (and the man page) list every environment variable** pcli2 reads; the man page previously mentioned only `PCLI2_NO_COLOR`.
 - **Folder match commands document their row order** in `--help`: pair order for CSV and JSON, match percentage for Excel.
 - Help text: "Folder UUID" instead of "Resource's folder UUID"; the `--output` help on `folder geometric-match` no longer contradicts itself.
@@ -399,11 +430,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dead dependencies** - `bincode`, `exitcode`, `url`, `mime`, `tokio-util` and `async-recursion` (recursion now uses `Box::pin`, stable since Rust 1.77); `tempfile` moves to the test dependencies and `tokio-test` is dropped. Two integration test files that compiled to no tests (one was a single line of escaped text; the other asserted nothing) are removed and the test README describes what actually exists. The committed mdBook output under `docs/book/` and the stale top-level `docs/*.md` copies are removed; the published site builds from `docs/src/`. The site no longer advertises `cargo install pcli2`.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **CI runs `cargo audit` and a minimum-supported-Rust check (1.88, set by transitive dependencies)**; `rust-version` is declared in `Cargo.toml`. `Cargo.lock` is no longer listed in `.gitignore` (it was tracked all along).
 
 - **`asset metadata inference --recursive`** - The flag was accepted and never read; the documented multi-level propagation did not exist.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **Batch status lines go to stderr** - The statistics reports of `folder upload`, `folder download` and `folder thumbnail`, and the per-file "Successfully uploaded" / "Skipping existing asset" lines, no longer share stdout with command output.
 
 ## [1.20.0] - 2026-09-04
@@ -417,12 +452,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The install page links to the right repository** - `docs/src/installation.md` pointed the installer script, the release page, the clone URL and the issues link at `github.com/physna/pcli2`, which is not this project.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **CI is green again on the current stable toolchain** - clippy 1.98 flags every `Result<_, CliError>` as `result_large_err` because the CSV writer error embedded in the error enums was several hundred bytes wide. That variant is now boxed in both `FormattingError` and `CliActionError`; nothing user-visible changes.
 - **Dependency lockfile refreshed** - Clears the `h2` advisory (RUSTSEC-2026-0258, reachable through reqwest in the shipped binary) and the `rand` and `event-listener` unsoundness advisories reported by `cargo audit`.
 
 ## [1.19.0] - 2026-08-01
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **The new-version hint now also follows a failed command, `--version`, and a rejected argument** - It previously appeared only after a *successful* run, which is when it matters least. The motivating case is the opposite one: a user on a build predating the flag they are passing sees `unexpected argument`, concludes the feature is broken, and has nothing pointing at their own install. That is not hypothetical — it is the `--recursive` report described in the note below, which cost a support round trip and a release spent chasing a defect that user never hit. Argument parsing no longer lets clap exit on pcli2's behalf, so a usage error or a `--version` check can still be told the binary is out of date, and a failed command prints the hint after the error so it is the last thing read. `--help` is excluded: its output is long enough that a trailing line would scroll past unread. Every existing restraint still applies — terminal sessions only, at most one check per 24 hours, never in CI, and `PCLI2_NO_UPDATE_CHECK` still disables it entirely.
 
 ### Notes
@@ -459,6 +498,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.16.0] - 2026-07-30
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **`folder geometric-match --format xls` now refuses a report too tall for a worksheet, instead of failing deep inside the workbook writer** - An Excel worksheet holds 1,048,576 rows; this report spends two of them on its header band, leaving 1,048,574 for data. A real run produced 1,293,068 rows, which cannot be represented. The command now fails immediately after matching with `the report has 1293068 rows, more than the 1048574 an Excel worksheet can hold - use '--format csv' for the complete report`, before building a single row. Truncating to fit was considered and rejected: a workbook silently missing a quarter of its rows looks complete to whoever opens it. Use `--format csv`, which has no such limit.
 
 ### Security
@@ -472,11 +513,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.15.0] - 2026-07-30
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **JSON match reports now stream to `stdout` too** - Completes what v1.14.0 started for CSV. `folder geometric-match`, `folder part-match`, and `folder visual-match` built the entire pretty-printed JSON document as one `String` before printing it; on a large report that is a second full copy of the data — pretty-printed JSON is bulkier than the rows it came from — and nothing reached the terminal until the last byte was ready. Serialization now goes straight to a buffered, locked `stdout`. The bytes written are unchanged, trailing newline included. This supersedes the note in the v1.14.0 entry below that JSON would keep buffering: the atomicity trade is real and is harsher here than for CSV, because a truncated JSON document does not parse at all where a truncated CSV still does. A mid-write failure still reports on stderr with a non-zero exit code, which is what separates it from a silently short file. The single-asset `asset match visual` and `asset match text` reports are small and still buffer.
 
 ## [1.14.0] - 2026-07-30
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **CSV match reports now stream to `stdout` instead of being buffered whole** - `folder geometric-match`, `folder part-match`, and `folder visual-match` used to serialize the entire report into a byte buffer, copy that into a `String`, and print it in one go, holding the report in memory three times over before emitting a single byte. Rows now go straight to a buffered, locked `stdout` as they are produced: output starts appearing immediately, two of the three full copies are gone, and peak memory no longer scales with a second and third copy of the report. The bytes written are unchanged. Two consequences worth knowing: a failure partway through now leaves a truncated report on `stdout` rather than printing nothing at all (the error still goes to stderr and the exit code is still non-zero), and closing the pipe early — `pcli2 … | head` — now ends with a clean error instead of a `failed printing to stdout` panic. JSON output deliberately still buffers, because half a JSON document is not a document.
 
 ### Added
@@ -501,6 +546,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.12.0] - 2026-07-20
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **`asset text-match` no longer silently drops results** - Text search ranks name matches above metadata-only matches, so the previous default `--limit` of 100 could silently omit assets whose only match is in a metadata value. The default limit is now 1000 (the limit remains as a guard against excessive queries), and when the limit does cut the result set short a warning is printed to stderr (`⚠️  Result limit reached: showing the first N matching assets; increase --limit to retrieve more`). The warning goes to stderr only, so JSON/CSV data piped from stdout is unaffected.
 
 ## [1.11.0] - 2026-07-13
@@ -514,6 +561,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`/Home` asset paths in batch uploads resolve to the root** - A leading `/Home` (the name Physna shows for the root folder) in an `ASSET_PATH` is normalized to the root, so `/Home/NX/part.prt` and `NX/part.prt` refer to the same asset. Rows that spell the same asset differently now merge onto one asset instead of splitting into separate lookups.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **`asset metadata create-batch --continue-on-error` also skips metadata failures** - Previously the flag skipped only assets whose path could not be resolved; a failed metadata update or delete (such as a type conflict) always terminated the batch. It now skips the offending asset and continues, consistent with how unresolved paths are handled. Authentication failures remain fatal.
 
 ## [1.10.0] - 2026-07-02
@@ -529,6 +578,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`update-latest-tag.yml` workflow** - It triggered on `release: published`, an event GitHub suppresses for releases created with `GITHUB_TOKEN`, so it had not run since October 2025. Nothing consumes the `latest` git tag it maintained (installers use GitHub's `releases/latest` URLs, which are independent); the stale tag has been deleted.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **Timed-out requests are retried only for reads** - A network timeout can fire after the server has started processing a request, so retrying a timed-out write (POST/PUT/DELETE) could apply an operation twice. Timeouts now retry only GET requests; connection failures (request never reached the server) and transient status codes (408/429/502/503/504) retry for all methods as before.
 - **Failed update checks are not re-attempted until the next daily window** - Previously an unreachable GitHub API (offline, firewalled, rate-limited) caused the version check to be re-attempted on every command once its cache went stale, adding up to 3 seconds per command. A failed check now counts as the day's attempt.
 - **Man page SYNOPSIS shows the real invocation** - Pages now read `pcli2 folder delete [OPTIONS]` instead of `pcli2-folder-delete [OPTIONS]`, while page names/headers keep the git-style dashed form (`pcli2-folder-delete(1)`).
@@ -545,6 +596,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Scripting and Automation documentation** - New docs page (and README sections) covering exit codes, machine-friendly output, dry-run mode, retries, and a GitHub Actions integration example.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **Interactive `auth login`** - When `--client-id`/`--client-secret` are omitted and no stored credentials exist, pcli2 now prompts for them interactively (masked input for the secret, keeping it out of shell history) instead of erroring. Non-interactive sessions keep the previous missing-argument error.
 - **Colors are TTY-aware and respect `NO_COLOR`** - The banner, help examples, and help styling no longer emit ANSI escape codes when output is piped or redirected, when `NO_COLOR`/`PCLI2_NO_COLOR` is set, or when the global `--no-color` flag (previously defined but inoperative) is passed.
 - **Consistent progress bars** - All overall progress bars now show ETA and throughput (the batch upload, asset download, and batch create bars were missing one or both), and per-file spinners show elapsed time.
@@ -596,6 +649,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Affects `pcli2 asset metadata create-batch` (and its `update-batch` alias).
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **Empty values in classic-format batch metadata CSVs no longer delete by default** - Previously an empty `VALUE` in the classic `ASSET_PATH,NAME,VALUE` layout always deleted the metadata field. Deletion is now opt-in via `--delete-if-empty`; without it, empty values are skipped with a warning.
 
 ## [1.7.0] - 2026-07-01
@@ -604,6 +659,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`--threshold` option for visual match commands** - `asset visual-match` and `folder visual-match` now accept `--threshold` (short `-s`, default `80.0`), consistent with `geometric-match` and `part-match`. For visual search the value maps to the API's `sizeThreshold`: it filters matches by geometric size relative to the reference asset (higher is stricter; `0` disables size filtering).
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **Visual search migrated to the new Physna API endpoint** - `asset visual-match` and `folder visual-match` now call `POST /tenants/assets/visual-search` (operation `CrossTenantVisualSearch`) instead of the soon-to-be-deprecated `POST /tenants/{tenantId}/assets/{assetId}/visual-search`. All inputs, including pagination, are carried in the request body; the search remains within the current tenant (the same tenant is passed as both the asset owner and the search target). The response format and command output are unchanged.
 
 ## [1.6.0] - 2026-07-01
@@ -633,6 +690,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Progress indicator for `asset metadata create-batch`** - The `--progress` output previously used a hand-rolled carriage-return line that did not clear the previous message, so when a shorter asset path followed a longer one the leftover characters mangled the line (and error messages were printed directly onto the progress line). The command now renders a proper progress bar (spinner, elapsed time, position/total, current path) that redraws cleanly, matching the other batch commands.
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **Cleaner error output for `asset metadata create-batch --continue-on-error`** - Unresolved asset paths are now reported as a single concise warning line per asset instead of repeating the full multi-step remediation block for every skipped row. The detailed guidance is shown once as a summary at the end of the run. Diagnostics are also emitted without corrupting the progress bar.
 
 ## [1.4.1] - 2026-06-30
@@ -653,6 +712,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Affects `pcli2 folder geometric-match` (and its `geometric-search` alias).
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **`folder geometric-match`: `COMPARISON_URL` moved to the last column** - In both the CSV and Excel output, the long, rarely-read `COMPARISON_URL` column is now the final column, after the `REF_`/`CAN_` metadata columns (previously it came before them). Affects `pcli2 folder geometric-match` when run with `--metadata` (and the new `--format xls`, which always includes metadata).
 - **Candidate metadata column prefix renamed `CAND_` → `CAN_`** - Match-report CSV output (and the new Excel output) now prefixes candidate-asset metadata columns with `CAN_` instead of `CAND_`, keeping it the same length as the `REF_` reference prefix for visual consistency and matching the `match-report-analyzer` convention. Affects the metadata columns of all match commands (`asset geometric-match`, `asset part-match`, `asset visual-match`, and their `folder` counterparts) when run with `--metadata`.
 
@@ -685,6 +746,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Affects `pcli2 asset metadata create-batch` (and its `update-batch` alias)
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **`asset metadata create-batch` default error behavior** - By default, any error (unresolvable asset path or failed metadata API call) now terminates the batch with a summary of successes and failures printed to stderr. Previously, asset-path lookup failures and metadata API errors were logged but the batch silently continued.
   - Pass `--continue-on-error` to skip unresolvable asset paths and continue with the remaining rows
   - Metadata API errors (delete/update) always terminate execution regardless of the flag, because the API layer already retries transient HTTP failures internally
@@ -695,6 +758,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.1.7] - 2026-04-13
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **`asset metadata create-batch` empty value now deletes the field** - Previously, empty values in the CSV were silently skipped. Now an empty VALUE column triggers deletion of that metadata field from the asset, enabling true round-trip workflows where exporting, clearing a value, and reimporting removes the field.
   - The batch command now calls the dedicated delete API endpoint for empty-value rows before applying updates
   - Authentication and other errors during the delete step are handled with the same retry/break logic as updates
@@ -779,6 +844,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Enhanced error messages** - User-friendly error output for metadata type mismatches
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **Improved metadata update workflow** - Type validation occurs before API requests
   - Prevents confusing 404 errors when updating metadata with incompatible types
   - Fetches and caches metadata field definitions during update operations
@@ -807,6 +874,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Enhanced CI workflow** - Multi-platform testing (Linux, macOS, Windows), fmt check, clippy linting, and coverage reporting
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **Improved CI/CD** - GitHub Actions now runs on all major platforms with comprehensive quality checks
 - **Better error handling** - Confirmation failures gracefully exit without errors
 
@@ -830,6 +899,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Works across `asset list`, `folder get`, `folder download`, `folder upload`, and more
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - **Major code reorganization** - Split large modules for better maintainability
   - Split `actions/assets.rs` (3,828 lines) into 8 focused modules
   - Extracted formatting implementations from `model.rs` into `format/impls/`
@@ -876,6 +947,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `asset thumbnail` command now supports a `--file` parameter to specify output file path
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Updated README.md to document the new --thumbnails flag for asset list command
 - Improved error handling for missing thumbnails in folder thumbnail command
 - Changed default output directory name for folder thumbnail downloads
@@ -895,6 +968,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.2.28] - 2026-02-08
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Applied multiple clippy fixes to improve code quality and maintainability
 - Fixed collapsible if statements, useless conversions, and other code quality issues
 - Updated README.md to reflect new features and code quality standards
@@ -906,6 +981,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added path normalization to ensure accurate folder comparisons with the --exclusive flag
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Updated README.md to document the behavior of the --exclusive flag
 
 ## [0.2.25] - 2026-02-06
@@ -930,6 +1007,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed individual progress bar management in concurrent operations to prevent visual artifacts
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Improved folder upload logic to check if folder exists, create if needed, or use existing folder
 - Enhanced error messages for unsupported file types with specific guidance for users
 - Updated README.md to document new upload statistics report and folder upload functionality
@@ -993,6 +1072,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added proper statistics tracking for download operations
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Improved folder download command to check for existing files before downloading when --resume flag is used
 - Enhanced documentation with more detailed examples and parameter explanations
 - Optimized resume functionality to apply delays only when actually downloading, not when skipping files
@@ -1018,6 +1099,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added caching mechanisms to avoid redundant API calls
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Optimized batch processing with improved progress tracking and detailed reporting
 - Enhanced path resolution logic to reduce redundant API calls
 - Improved memory usage with streaming implementations for large files
@@ -1029,6 +1112,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added detailed shell completion instructions for all supported shells (Zsh, Bash, Fish, PowerShell, Elvish) to README.md
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Enhanced shell completion documentation with comprehensive setup instructions for each shell
 - Updated README.md with step-by-step instructions for applying shell completions
 
@@ -1046,6 +1131,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Extended all timeout values to 30 minutes (1800 seconds) to accommodate large files and slow connections
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Improved folder download command to show separate progress bars for each concurrent download when using --progress
 - Enhanced error messages to include more specific information about which asset failed during download
 - Updated documentation in README.md with examples of new flags and features
@@ -1060,6 +1147,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added consistent state normalization converting "missing-dependencies" to "missing" for all formats
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Moved match-folder commands from asset namespace to folder namespace: folder geometric-match, folder part-match, folder visual-match
 - Renamed folder-based commands from geometric-match-folder to geometric-match (and similar for part-match, visual-match)
 - Updated asset dependencies command to always operate recursively by default (removed --recursive flag)
@@ -1086,6 +1175,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added folder variants for new aliases: geometric-search-folder, part-search-folder, visual-search-folder
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Updated README.md with comprehensive documentation for text-match command and new aliases
 - Modified text search to wrap queries in quotes by default for exact matching
 - Improved asset URL construction to avoid duplicate tenant paths in URLs
@@ -1100,6 +1191,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed AssemblyTree OutputFormatter implementation to properly handle all output formats (JSON, CSV, Tree)
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Added token saving calls to all API request execution methods after successful refresh
 - Improved error handling for token refresh operations across all API methods
 - Consolidated token refresh and save logic for better reliability
@@ -1113,6 +1206,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed AssemblyTree OutputFormatter implementation to properly handle tree format output
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Moved token saving logic to refresh_token method for immediate persistence of new tokens
 - Added token saving calls to all API request methods after successful refresh
 - Improved error handling for token refresh operations
@@ -1129,6 +1224,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added proper handling of NotFoundError in API response processing
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Modified refresh_token method to attempt automatic re-authentication using cached credentials
 - Updated HTTP error handling to distinguish between authentication issues and missing resources
 - Enhanced AssemblyTree and AssemblyNode formatting with proper tree characters for better visualization
@@ -1166,6 +1263,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added documentation for shell completions setup
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Improved normalize_path function to handle consecutive slashes and collapse them into single slashes
 - Modified folder list command to show only direct children for non-tree formats (previously showed all descendants)
 - Enhanced error handling in API client to extract meaningful error messages from response bodies
@@ -1228,6 +1327,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added documentation for environment variable precedence and usage
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Reverted to dev-keyring as default for broader platform compatibility (was system keyring)
 - Improved error message formatting to remove raw technical data dumps
 - Removed redundant context messages from error output for cleaner user experience
@@ -1274,6 +1375,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comprehensive documentation for multi-environment configuration management
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Authentication now uses environment-specific URLs instead of hardcoded production URLs
 - OAuth2 client credentials flow now includes proper Content-Type header
 - Enhanced error handling and tracing for authentication flows
@@ -1300,6 +1403,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Consistent parameter handling with `PARAMETER_RECURSIVE` constant for reuse across commands
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Improved tree format for asset dependencies to show original asset as root instead of generic "Asset Dependencies"
 - Updated API client to use asset path instead of asset ID in dependencies endpoint URL as per API specification
 - Enhanced error handling for invalid folder paths in folder list command to return appropriate error messages
@@ -1324,6 +1429,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.6] - 2025-10-29
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Updated CI workflow configurations
 - Fixed JSON parsing errors in CI pipeline
 - Updated cargo-dist runner list
@@ -1337,6 +1444,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Visible aliases for metadata commands: 'update' for 'create' and 'update-batch' for 'create-batch'
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Improved code safety and usability by fixing unsafe unwraps
 - Enhanced tenant resolution functionality
 - Updated cargo-dist configuration with proper GUID/UUID for CI pipeline
@@ -1349,6 +1458,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.4] - 2025-10-29
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Fixed tenant resolution in multiple commands (asset get, asset delete, folder get, folder list)
 - Fixed Cargo.toml configuration warnings
 - Improved banner with better gradient colors and spacing
@@ -1362,6 +1473,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comprehensive metadata documentation
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Improved banner gradient colors and spacing
 - Added visible aliases for metadata commands
 - Reordered asset subcommands alphabetically in CLI help output
@@ -1369,6 +1482,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.2] - 2025-10-29
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Updated documentation structure for GitHub Actions deployment
 - Fixed broken documentation links by ensuring proper mdBook file structure
 - Improved README.md structure and user flow
@@ -1387,6 +1502,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - WSL installation test script for verifying installation on Windows Subsystem for Linux
 
 ### Changed
+- **Breaking change** — Remote paths now require exact case. Only `/Home` aliases root. Ambiguous paths fail instead of selecting the first result.
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs. Include subfolders with `--recursive`. Start new checkpoint files after upgrading.
 - Updated configuration to use proper cross-platform directories from `dirs` crate
 - Improved error handling for first-time users with automatic configuration creation
 - Enhanced documentation with cross-platform installation and usage instructions

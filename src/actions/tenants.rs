@@ -762,21 +762,7 @@ pub async fn list_assets_without_metadata(
     sub_matches: &ArgMatches,
 ) -> Result<(), crate::error::CliError> {
     trace!("Executing tenant metadata missing command...");
-    // The server keys folders by their stored path, without a leading slash
-    // and without the `/Home` alias.
-    let folders: Vec<String> = sub_matches
-        .get_many::<String>(crate::commands::params::PARAMETER_FOLDER_PATH)
-        .map(|values| {
-            values
-                .map(|p| {
-                    crate::model::normalize_path(p)
-                        .trim_start_matches('/')
-                        .to_string()
-                })
-                .filter(|p| !p.is_empty())
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut folders = Vec::new();
     let extensions: Vec<String> = sub_matches
         .get_many::<String>(crate::commands::params::PARAMETER_EXTENSION)
         .map(|values| {
@@ -792,6 +778,26 @@ pub async fn list_assets_without_metadata(
 
     let mut ctx = crate::context::ExecutionContext::from_args(sub_matches).await?;
     let tenant_uuid = *ctx.tenant_uuid();
+    // This API filter accepts only comma-separated stored paths, without a
+    // leading slash. Resolve identity first and never broaden a filter to root.
+    if sub_matches.contains_id(crate::commands::params::PARAMETER_FOLDER_PATH)
+        || sub_matches.contains_id(crate::commands::params::PARAMETER_FOLDER_UUID)
+    {
+        let tenant = ctx.tenant().clone();
+        for folder in
+            crate::actions::folders::selected_folders(ctx.api(), &tenant, sub_matches).await?
+        {
+            let id=folder.id.ok_or_else(||crate::error::CliError::InvalidArgument("The missing-metadata filter cannot represent root. Omit the folder filter to search the tenant.".into()))?;
+            let stored =
+                crate::actions::utils::canonical_folder_path(ctx.api(), &tenant_uuid, &id).await?;
+            if stored.contains(',') {
+                return Err(crate::error::CliError::InvalidArgument(
+                    "The missing-metadata filter cannot represent commas in folder names.".into(),
+                ));
+            }
+            folders.push(stored.trim_start_matches('/').to_owned());
+        }
+    }
     let progress = crate::terminal::spinner("Fetching assets...");
     let assets = ctx
         .api()

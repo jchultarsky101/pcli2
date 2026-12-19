@@ -19,19 +19,12 @@ pub async fn resolve_upload_destination(
     folder_uuid: Option<&Uuid>,
     folder_path: Option<&String>,
 ) -> Result<(Uuid, String), CliError> {
-    let uuid = match (folder_uuid, folder_path) {
-        (Some(uuid), _) => *uuid,
-        (None, Some(path)) => {
-            if crate::model::normalize_path(path) == "/" {
-                return Ok((Uuid::nil(), "/".to_string()));
-            }
-            crate::actions::folders::resolve_folder_uuid_by_path(api, tenant, path).await?
-        }
-        (None, None) => {
-            return Err(CliError::MissingRequiredArgument(
-                "Either folder UUID or path must be provided".to_string(),
-            ))
-        }
+    let Some(uuid) =
+        crate::actions::folders::resolve_folder_target(api, tenant, folder_uuid, folder_path)
+            .await?
+            .uuid()
+    else {
+        return Ok((Uuid::nil(), "/".into()));
     };
     let path = canonical_folder_path(api, &tenant.uuid, &uuid).await?;
     Ok((uuid, path))
@@ -47,18 +40,25 @@ pub async fn canonical_folder_path(
     tenant_uuid: &Uuid,
     folder_uuid: &Uuid,
 ) -> Result<String, CliError> {
-    let hierarchy = crate::folder_cache::FolderCache::get_or_fetch(api, tenant_uuid).await?;
-    if let Some(path) = hierarchy.get_path_for_folder(folder_uuid) {
-        return Ok(format!("/{}", path));
+    let mut tree = crate::folder_cache::FolderCache::get_or_fetch(api, tenant_uuid).await?;
+    if !tree.nodes.contains_key(folder_uuid) {
+        tree = crate::folder_cache::FolderCache::refresh(api, tenant_uuid).await?;
     }
-    let hierarchy = crate::folder_cache::FolderCache::refresh(api, tenant_uuid).await?;
-    match hierarchy.get_path_for_folder(folder_uuid) {
-        Some(path) => Ok(format!("/{}", path)),
-        None => Err(CliError::FolderNotFound(
-            folder_uuid.to_string(),
-            String::new(),
-        )),
+    let stored = tree
+        .get_path_for_folder(folder_uuid)
+        .ok_or_else(|| CliError::FolderNotFound(folder_uuid.to_string(), String::new()))?;
+    let path = format!("/{stored}");
+    // Path-only endpoints cannot represent ambiguous names or a truncated
+    // parent chain. Verify the wire value before sending it, never retarget.
+    if crate::model::normalize_path(&path) != path
+        || crate::model::validate_remote_path(&path).is_err()
+        || !matches!(tree.resolve_path(&path), Ok(Some(node)) if node.uuid() == folder_uuid)
+    {
+        return Err(CliError::InvalidArgument(format!(
+            "Folder {folder_uuid} has no unique path for this API operation ({path})."
+        )));
     }
+    Ok(path)
 }
 
 /// The asset path a file will have inside a folder, in one canonical spelling.
@@ -145,11 +145,14 @@ pub async fn hierarchy_containing(
     tenant_uuid: &Uuid,
     path: &str,
 ) -> Result<crate::folder_hierarchy::FolderHierarchy, CliError> {
-    let hierarchy = crate::folder_cache::FolderCache::get_or_fetch(api, tenant_uuid).await?;
-    if path == "/" || hierarchy.get_node_by_path(path).is_some() {
-        return Ok(hierarchy);
+    if crate::model::normalize_path(path) == "/" {
+        return Ok(crate::folder_cache::FolderCache::get_or_fetch(api, tenant_uuid).await?);
     }
-    Ok(crate::folder_cache::FolderCache::refresh(api, tenant_uuid).await?)
+    Ok(
+        crate::folder_cache::FolderCache::resolve_path(api, tenant_uuid, path, false)
+            .await?
+            .0,
+    )
 }
 
 /// Read the `--threshold` percentage from the parsed arguments.

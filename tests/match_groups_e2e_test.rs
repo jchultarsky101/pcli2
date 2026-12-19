@@ -171,24 +171,29 @@ fn the_excel_report_carries_a_summary_sheet() {
 }
 
 #[test]
-fn exclusive_excel_matches_accept_folder_case_variations() {
+fn exclusive_excel_requires_exact_folder_case() {
     let (cli, _mocks) = chain_fixture();
     let path = cli.dir.path().join("case.xlsx");
-    let output = cli
-        .cmd()
-        .args([
-            "folder",
-            "geometric-match",
-            "--folder-path",
-            "/parts",
-            "--exclusive",
-            "--format",
-            "xlsx",
-            "-o",
-        ])
-        .arg(&path)
-        .output()
-        .unwrap();
+    let run = |folder: &str| {
+        cli.cmd()
+            .args([
+                "folder",
+                "geometric-match",
+                "--folder-path",
+                folder,
+                "--exclusive",
+                "--format",
+                "xlsx",
+                "-o",
+            ])
+            .arg(&path)
+            .output()
+            .unwrap()
+    };
+    let wrong = run("/parts");
+    assert!(!wrong.status.success(), "{wrong:?}");
+    assert!(!path.exists());
+    let output = run("/Parts");
     assert!(output.status.success(), "{output:?}");
     let mut zip = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
     let mut xml = String::new();

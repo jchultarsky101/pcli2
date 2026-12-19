@@ -39,5 +39,7 @@ an environment definition: `pcli2 env add --name staging --api-url ...`, then
 `pcli2 env use --name staging`.
 
 Paths are the same on every platform: `/Home/Parts/Bracket.stl`, where `/Home`
-(the name Physna shows for the root folder) is optional. Folder path matching is
-case-insensitive.
+(the name Physna shows for the root folder) is optional. Folder and asset names are case-sensitive, including
+file extensions. Only `Home` with that capitalization is the root alias.
+Repeated forward slashes are collapsed. Use `/` for root, and omit `.` and
+`..` components. Local file arguments follow your operating system's rules.

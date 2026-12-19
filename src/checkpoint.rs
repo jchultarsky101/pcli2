@@ -35,13 +35,14 @@ use uuid::Uuid;
 
 /// Format version written in the header. Bump when the record layout changes so
 /// a file from an older build is refused instead of misread.
-const FORMAT_VERSION: u32 = 1;
+const FORMAT_VERSION: u32 = 2;
 
 /// Everything that determines what a recorded search result means.
 ///
 /// Two runs with equal fingerprints would issue the same searches and filter
-/// them the same way, so one may reuse the other's results. Folder paths are
-/// normalised and sorted so `-p /A -p /B` and `-p /B -p /A` are the same run.
+/// them the same way, so one may reuse the other's results. Folder searches
+/// supply resolved UUIDs (or / for root), so renaming a folder keeps its
+/// identity while a replacement at the same path cannot inherit its results.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Fingerprint {
     /// Which search: `geometric`, `part` or `visual`.

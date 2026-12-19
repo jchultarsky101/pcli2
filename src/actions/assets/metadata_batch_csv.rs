@@ -26,11 +26,16 @@ use std::io::Read;
 /// expects.
 ///
 /// Applies the shared [`normalize_path`] rules — which, per Physna convention,
-/// treat a leading `/Home` (case-insensitive) as the root and collapse
+/// treat a leading `/Home` (exact case) as the root and collapse
 /// redundant slashes — then drops the single leading slash to match how batch
 /// asset paths are resolved. So `/Home/NX/1.prt`, `/NX/1.prt`, and `NX/1.prt`
 /// all resolve to the same asset (`NX/1.prt`).
 fn normalize_batch_asset_path(raw: &str) -> String {
+    // Keep invalid input intact so the shared asset resolver rejects it
+    // instead of stripping a second root alias on the next pass.
+    if crate::model::validate_remote_path(raw).is_err() {
+        return raw.to_owned();
+    }
     let normalized = normalize_path(raw);
     normalized
         .strip_prefix('/')
@@ -525,9 +530,9 @@ mod tests {
         let a = &parsed.entries[0];
         assert_eq!(a.asset, BatchAssetRef::Path("NX/1.prt".to_string()));
         assert_eq!(a.metadata.len(), 3);
-        // Case-insensitive: "/home/..." also normalizes.
+        // Lowercase "home" remains a real folder.
         let b = &parsed.entries[1];
-        assert_eq!(b.asset, BatchAssetRef::Path("NX/2.prt".to_string()));
+        assert_eq!(b.asset, BatchAssetRef::Path("home/NX/2.prt".to_string()));
     }
 
     #[test]

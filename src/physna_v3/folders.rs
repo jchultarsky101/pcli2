@@ -260,19 +260,8 @@ impl PhysnaApiClient {
         self.delete(&path).await
     }
 
-    /// Get the folder ID for a given path by traversing the folder structure efficiently
-    ///
-    /// This method efficiently resolves a folder path to its corresponding folder ID
-    /// by using the root/content and folderId/contents API endpoints, with content filtering.
-    ///
-    /// # Arguments
-    /// * `tenant_id` - The ID of the tenant
-    /// * `folder_path` - The path to resolve (e.g., "Projects/Child" or "/Home/Projects/Child")
-    ///
-    /// # Returns
-    /// * `Ok(Some(String))` - The folder ID if found
-    /// * `Ok(None)` - If the path doesn't exist
-    /// * `Err(ApiError)` - If there was an error during API calls
+    /// Find a folder in the tenant tree, refreshing a cached miss once.
+    /// Root and absent paths return None. Ambiguous paths return an error.
     pub async fn get_folder_uuid_by_path(
         &mut self,
         tenant_uuid: &Uuid,
@@ -283,58 +272,14 @@ impl PhysnaApiClient {
             folder_path, tenant_uuid
         );
 
-        // Normalize the path first
-        let normalized_path = crate::model::normalize_path(folder_path);
-
-        // Special handling for root path "/"
-        if normalized_path == "/" {
-            // The root path "/" does not correspond to a specific folder UUID
-            // It represents the root level which contains multiple folders
-            // So we return None to indicate no specific folder UUID
-            Ok(None)
-        } else {
-            // Remove leading slash for hierarchy lookup
-            let path_for_hierarchy = normalized_path
-                .strip_prefix('/')
-                .unwrap_or(&normalized_path);
-
-            // Use the cached folder hierarchy approach to find the folder by path
-            // This properly handles nested paths like "test/sub1" by traversing the hierarchy
-            // and avoids rebuilding the hierarchy for each path resolution
-            // A failure to *load* the hierarchy is an error in its own right. It used
-            // to be swallowed here and surface as "folder not found", sending users to
-            // check a path that was correct while the real problem was the network or
-            // an expired session.
-            let hierarchy =
-                crate::folder_cache::FolderCache::get_or_fetch(self, tenant_uuid).await?;
-            if let Some(folder_node) = hierarchy.get_folder_by_path(path_for_hierarchy) {
-                debug!(
-                    "Found folder at path '{}' using hierarchy: {}",
-                    path_for_hierarchy, folder_node.folder.uuid
-                );
-                return Ok(Some(folder_node.folder.uuid));
-            }
-
-            // Folder not found in cache - refresh the cache and try again
-            // This handles the case where a folder was recently created and the cache is stale
-            debug!(
-                "Folder not found at path '{}' in cache, refreshing cache...",
-                folder_path
-            );
-            let hierarchy = crate::folder_cache::FolderCache::refresh(self, tenant_uuid).await?;
-            {
-                if let Some(folder_node) = hierarchy.get_folder_by_path(path_for_hierarchy) {
-                    debug!(
-                        "Found folder at path '{}' after cache refresh: {}",
-                        path_for_hierarchy, folder_node.folder.uuid
-                    );
-                    return Ok(Some(folder_node.folder.uuid));
-                }
-            }
-
-            debug!("Folder not found at path: {}", folder_path);
-            Ok(None)
+        crate::model::validate_remote_path(folder_path).map_err(ApiError::InvalidParameterError)?;
+        if crate::model::normalize_path(folder_path) == "/" {
+            return Ok(None);
         }
+        let (_, id) =
+            crate::folder_cache::FolderCache::resolve_path(self, tenant_uuid, folder_path, false)
+                .await?;
+        Ok(id)
     }
 
     /// Get contents of a specific folder by ID, filtered by content type
@@ -470,6 +415,7 @@ impl PhysnaApiClient {
         tenant_uuid: &Uuid,
         folder_path: &str,
     ) -> Result<Option<Uuid>, ApiError> {
+        crate::model::validate_remote_path(folder_path).map_err(ApiError::InvalidParameterError)?;
         let normalized_path = crate::model::normalize_path(folder_path);
         if normalized_path == "/" {
             Ok(None)

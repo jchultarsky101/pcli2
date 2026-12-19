@@ -137,6 +137,21 @@ Find geometrically similar assets for all assets in a specified folder. This com
 pcli2 folder geometric-match --folder-path /Home/SearchFolder/ --threshold 85.0
 ```
 
+### Selecting folders by UUID
+
+Geometric, part and visual matching and folder dependency listing accept
+`--folder-uuid` in place of `--folder-path`. Repeat the flag for multiple
+folders. Use one identifier style per command.
+
+```bash
+folder_id=$(pcli2 folder resolve --folder-path /Parts)
+pcli2 folder geometric-match --folder-uuid "$folder_id" --exclusive --format xlsx -o parts.xlsx
+```
+
+With `--exclusive`, both assets must be in the scanned set. Add `--recursive`
+to include assets in subfolders. Checkpoints now identify folders by UUID.
+Start a new checkpoint file when upgrading from a path-based checkpoint.
+
 ### Including Subfolders
 
 By default only the assets sitting **directly** in the named folder are matched.

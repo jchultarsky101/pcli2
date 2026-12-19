@@ -64,6 +64,47 @@ pub async fn resolve_folder_target(
     }
 }
 
+/// Group commands keep the supplied spelling only as a display label.
+pub(crate) struct SelectedFolder {
+    pub label: String,
+    pub id: Option<Uuid>,
+}
+
+pub(crate) async fn selected_folders(
+    api: &mut PhysnaApiClient,
+    tenant: &Tenant,
+    args: &ArgMatches,
+) -> Result<Vec<SelectedFolder>, CliError> {
+    let mut selected = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    if let Some(ids) = args.get_many::<Uuid>(PARAMETER_FOLDER_UUID) {
+        for &id in ids {
+            if seen.insert(Some(id)) {
+                selected.push(SelectedFolder {
+                    label: id.to_string(),
+                    id: Some(id),
+                });
+            }
+        }
+    } else if let Some(paths) = args.get_many::<String>(PARAMETER_FOLDER_PATH) {
+        for label in crate::actions::utils::split_list_values(paths.cloned()) {
+            crate::model::validate_remote_path(&label).map_err(CliError::InvalidArgument)?;
+            let id = resolve_folder_target(api, tenant, None, Some(&label))
+                .await?
+                .uuid();
+            if seen.insert(id) {
+                selected.push(SelectedFolder { label, id });
+            }
+        }
+    }
+    if selected.is_empty() {
+        return Err(CliError::MissingRequiredArgument(
+            "Specify a folder path or UUID".into(),
+        ));
+    }
+    Ok(selected)
+}
+
 /// "Folder not found", with the closest existing paths as suggestions.
 pub fn folder_not_found(
     hierarchy: &crate::folder_hierarchy::FolderHierarchy,
@@ -92,20 +133,9 @@ pub async fn resolve_folder_uuid_by_path(
     trace!("Resolving the UUID for folder path {}...", path);
 
     // Root path should be handled separately by the calling function, so this function is only for non-root paths
-    match api.get_folder_uuid_by_path(&tenant.uuid, path).await {
-        Ok(Some(folder_uuid)) => Ok(folder_uuid),
-        Ok(None) => {
-            // Folder not found - try to provide helpful suggestions. The lookup that
-            // just missed refreshed the cache, so this is the current hierarchy.
-            let hierarchy =
-                crate::folder_cache::FolderCache::get_or_fetch(api, &tenant.uuid).await?;
-            Err(folder_not_found(&hierarchy, path))
-        }
-        Err(api_error) => {
-            // Propagate API errors (like authentication errors) instead of converting them to FolderNotFound
-            Err(CliError::PhysnaExtendedApiError(api_error))
-        }
-    }
+    let (tree, id) =
+        crate::folder_cache::FolderCache::resolve_path(api, &tenant.uuid, path, false).await?;
+    id.ok_or_else(|| folder_not_found(&tree, path))
 }
 
 pub async fn list_folders(sub_matches: &ArgMatches) -> Result<(), CliError> {
@@ -118,59 +148,40 @@ pub async fn list_folders(sub_matches: &ArgMatches) -> Result<(), CliError> {
     let folder_uuid_param = sub_matches.get_one::<Uuid>(PARAMETER_FOLDER_UUID).copied();
     let path_param = sub_matches
         .get_one::<String>(PARAMETER_FOLDER_PATH)
-        .map(|path| normalize_path(path.clone()));
+        .cloned();
 
-    // The listing comes from the shared folder cache, which every other command
-    // resolves paths against; --reload refreshes it. (It used to bypass the cache
-    // both ways: a full fetch on every call that was then thrown away.)
-    let reload_cache = sub_matches.get_flag(crate::commands::params::PARAMETER_RELOAD);
-    let hierarchy = if reload_cache {
-        trace!("Reload flag set, refreshing folder cache...");
-        crate::folder_cache::FolderCache::refresh(&mut api, &tenant.uuid).await?
+    let reload = sub_matches.get_flag(crate::commands::params::PARAMETER_RELOAD);
+    let (tree, target) = if let Some(path) = path_param.filter(|p| normalize_path(p) != "/") {
+        let (tree, id) =
+            crate::folder_cache::FolderCache::resolve_path(&mut api, &tenant.uuid, &path, reload)
+                .await?;
+        let id = id.ok_or_else(|| folder_not_found(&tree, &path))?;
+        (tree, Some(id))
     } else {
-        crate::folder_cache::FolderCache::get_or_fetch(&mut api, &tenant.uuid).await?
+        let tree = if reload {
+            crate::folder_cache::FolderCache::refresh(&mut api, &tenant.uuid).await?
+        } else {
+            crate::folder_cache::FolderCache::get_or_fetch(&mut api, &tenant.uuid).await?
+        };
+        (tree, folder_uuid_param)
     };
-
-    // The folder can be given by path or by UUID; the listing code works on paths, so a
-    // UUID is resolved against the hierarchy just fetched. (The UUID used to be accepted
-    // by the parser and never read, which listed the root instead.)
-    let path = match (path_param, folder_uuid_param) {
-        (Some(path), _) => path,
-        (None, Some(folder_uuid)) => hierarchy
-            .get_path_for_folder(&folder_uuid)
-            .map(|p| normalize_path(format!("/{}", p)))
-            .ok_or_else(|| CliError::FolderNotFound(folder_uuid.to_string(), String::new()))?,
-        (None, None) => "/".to_string(),
-    };
-    trace!("Path requested: \"{}\"", &path);
-
-    // If tree format is requested, display the hierarchical tree structure
-    match format {
-        OutputFormat::Tree(_) => {
-            let hierarchy = if path.eq("/") {
-                hierarchy
-            } else {
-                hierarchy
-                    .filter_by_path(path.as_str())
-                    .ok_or(CliError::FolderNotFound(path.clone(), String::new()))?
-            };
-            hierarchy.print_tree();
+    if matches!(format, OutputFormat::Tree(_)) {
+        match target {
+            None => tree.print_tree(),
+            Some(id) => tree
+                .filter_by_uuid(&id)
+                .ok_or_else(|| CliError::FolderNotFound(id.to_string(), String::new()))?
+                .print_tree(),
         }
-        _ => {
-            // Convert to folder list with only direct children for non-tree formats
-            let folder_list = if path.eq("/") {
-                hierarchy.to_direct_children_list()
-            } else {
-                // Use get_children_by_path to get only direct children, not all descendants
-                hierarchy
-                    .get_children_by_path(path.as_str())
-                    .ok_or(CliError::FolderNotFound(path.clone(), String::new()))?
-            };
-
-            crate::format::print_output(&folder_list.format(format)?);
-        }
+    } else {
+        let list = match target {
+            None => tree.to_direct_children_list(),
+            Some(id) => tree
+                .children_by_uuid(&id)
+                .ok_or_else(|| CliError::FolderNotFound(id.to_string(), String::new()))?,
+        };
+        crate::format::print_output(&list.format(format)?);
     }
-
     Ok(())
 }
 
@@ -194,7 +205,7 @@ pub async fn print_folder_details(sub_matches: &ArgMatches) -> Result<(), CliErr
 
     // Set path if provided in parameters
     if let Some(path) = folder_path_param {
-        folder.set_path(path.to_owned());
+        folder.set_path(normalize_path(path));
     }
 
     crate::format::print_output(&folder.format(format)?);
@@ -265,6 +276,18 @@ pub async fn rename_folder(sub_matches: &ArgMatches) -> Result<(), CliError> {
     Ok(())
 }
 
+async fn resolve_parent(
+    api: &mut PhysnaApiClient,
+    tenant: &Tenant,
+    id: Option<&Uuid>,
+    path: Option<&String>,
+) -> Result<Option<Uuid>, CliError> {
+    if id.is_none() && path.is_none() {
+        return Ok(None);
+    }
+    Ok(resolve_folder_target(api, tenant, id, path).await?.uuid())
+}
+
 pub async fn move_folder(sub_matches: &ArgMatches) -> Result<(), CliError> {
     let folder_uuid_param = sub_matches.get_one::<Uuid>(PARAMETER_FOLDER_UUID);
     let folder_path_param = sub_matches.get_one::<String>(PARAMETER_FOLDER_PATH);
@@ -290,33 +313,18 @@ pub async fn move_folder(sub_matches: &ArgMatches) -> Result<(), CliError> {
     let mut api = PhysnaApiClient::try_default()?;
     let tenant = get_tenant(&mut api, sub_matches, &configuration).await?;
 
-    // Resolve folder ID from either ID parameter or path
-    let folder_uuid = if let Some(uuid) = folder_uuid_param {
-        *uuid
-    } else if let Some(path) = folder_path_param {
-        resolve_folder_uuid_by_path(&mut api, &tenant, path).await?
-    } else {
-        return Err(CliError::MissingRequiredArgument(
-            "Missing folder identifier".to_string(),
-        ));
-    };
-
-    // Resolve parent folder ID from either ID parameter or path
-    let parent_folder_uuid: Option<Uuid> = if let Some(uuid) = parent_folder_uuid_param {
-        Some(*uuid)
-    } else if let Some(path) = parent_folder_path_param {
-        // Use get_folder_uuid_by_path to get the actual UUID, then handle root case separately
-        let normalized_path = crate::model::normalize_path(path);
-        if normalized_path == "/" {
-            // Root path means no parent (None)
-            None
-        } else {
-            Some(resolve_folder_uuid_by_path(&mut api, &tenant, path).await?)
-        }
-    } else {
-        // If no parent is specified, move to root (None)
-        None
-    };
+    let folder_uuid =
+        resolve_folder_target(&mut api, &tenant, folder_uuid_param, folder_path_param)
+            .await?
+            .uuid()
+            .ok_or_else(|| CliError::InvalidArgument("Cannot move the root folder".into()))?;
+    let parent_folder_uuid = resolve_parent(
+        &mut api,
+        &tenant,
+        parent_folder_uuid_param,
+        parent_folder_path_param,
+    )
+    .await?;
 
     api.move_folder(
         &tenant.uuid.to_string(),
@@ -361,20 +369,13 @@ pub async fn create_folder(sub_matches: &ArgMatches) -> Result<(), CliError> {
     let mut api = PhysnaApiClient::try_default()?;
     let tenant = get_tenant(&mut api, sub_matches, &configuration).await?;
 
-    // Resolve parent folder ID from either ID parameter or path
-    let parent_folder_uuid = if let Some(uuid) = parent_folder_uuid_param {
-        Some(*uuid)
-    } else if let Some(path) = parent_folder_path_param {
-        let normalized_path = crate::model::normalize_path(path);
-        if normalized_path == "/" {
-            // Root path means no parent (None)
-            None
-        } else {
-            Some(resolve_folder_uuid_by_path(&mut api, &tenant, path).await?)
-        }
-    } else {
-        None
-    };
+    let parent_folder_uuid = resolve_parent(
+        &mut api,
+        &tenant,
+        parent_folder_uuid_param,
+        parent_folder_path_param,
+    )
+    .await?;
 
     let created = api
         .create_folder(
@@ -504,24 +505,13 @@ pub async fn delete_folder(sub_matches: &ArgMatches) -> Result<(), CliError> {
     let mut api = PhysnaApiClient::try_default()?;
     let tenant = get_tenant(&mut api, sub_matches, &configuration).await?;
 
-    // Resolve parent folder ID from either ID parameter or path
-    let folder_uuid = if let Some(uuid) = folder_uuid_param {
-        *uuid
-    } else if let Some(path) = folder_path_param {
-        let normalized_path = crate::model::normalize_path(path);
-        if normalized_path == "/" {
-            // Root path doesn't have a specific UUID, so this operation is not valid
-            return Err(CliError::MissingRequiredArgument(
-                "Cannot delete the root folder".to_string(),
-            ));
-        } else {
-            resolve_folder_uuid_by_path(&mut api, &tenant, path).await?
-        }
-    } else {
-        return Err(CliError::MissingRequiredArgument(
-            "Missing folder path".to_string(),
-        ));
-    };
+    let folder_uuid =
+        resolve_folder_target(&mut api, &tenant, folder_uuid_param, folder_path_param)
+            .await?
+            .uuid()
+            .ok_or_else(|| {
+                CliError::MissingRequiredArgument("Cannot delete the root folder".into())
+            })?;
 
     // Report and stop without deleting anything when --dry-run is given
     if sub_matches.get_flag(crate::commands::params::PARAMETER_DRY_RUN) {
@@ -617,16 +607,9 @@ pub async fn resolve_folder(sub_matches: &ArgMatches) -> Result<(), CliError> {
         return Ok(());
     }
 
-    match api
-        .get_folder_uuid_by_path(&tenant.uuid, folder_path)
-        .await?
-    {
-        Some(uuid) => {
-            println!("{}", uuid);
-            Ok(())
-        }
-        None => Err(CliError::FolderNotFound(folder_path.clone(), String::new())),
-    }
+    let uuid = resolve_folder_uuid_by_path(&mut api, &tenant, folder_path).await?;
+    println!("{uuid}");
+    Ok(())
 }
 
 /// Download all assets in a folder and its subfolders as a ZIP archive.
@@ -1286,11 +1269,10 @@ pub async fn upload_folder(sub_matches: &clap::ArgMatches) -> Result<(), crate::
         commands::params::{PARAMETER_FOLDER_PATH, PARAMETER_FOLDER_UUID},
         configuration::Configuration,
         error::CliError,
-        model::normalize_path,
         param_utils::get_tenant,
         physna_v3::{PhysnaApiClient, TryDefault},
     };
-    use std::path::Path;
+
     use uuid::Uuid;
 
     tracing::trace!("Executing \"folder upload\" command...");
@@ -1371,62 +1353,32 @@ pub async fn upload_folder(sub_matches: &clap::ArgMatches) -> Result<(), crate::
         // Try to resolve the folder UUID by path
         match resolve_folder_uuid_by_path(&mut api, &tenant, path).await {
             Ok(uuid) => uuid,
-            Err(CliError::FolderNotFound(_, _)) => {
+            Err(missing @ CliError::FolderNotFound(_, _)) => {
+                // Implicit creation on a case typo would split a user's uploads
+                // between sibling folders. Intentional variants can be created explicitly.
+                let tree =
+                    crate::folder_cache::FolderCache::get_or_fetch(&mut api, &tenant.uuid).await?;
+                let wanted = normalize_path(path).to_lowercase();
+                if tree.nodes.keys().any(|id| {
+                    tree.get_path_for_folder(id)
+                        .is_some_and(|p| format!("/{p}").to_lowercase() == wanted)
+                }) {
+                    return Err(missing);
+                }
                 // Folder doesn't exist, create it
                 tracing::trace!(
                     "Folder does not exist, creating new folder with path: {}",
                     path
                 );
 
-                // Extract folder name from the path
-                let folder_name = Path::new(path)
-                    .file_name()
-                    .ok_or_else(|| {
-                        CliError::ActionError(crate::actions::CliActionError::IoError(
-                            std::io::Error::new(
-                                std::io::ErrorKind::InvalidInput,
-                                "Invalid folder path",
-                            ),
-                        ))
-                    })?
-                    .to_str()
-                    .ok_or_else(|| {
-                        CliError::ActionError(crate::actions::CliActionError::IoError(
-                            std::io::Error::new(
-                                std::io::ErrorKind::InvalidInput,
-                                "Invalid folder name encoding",
-                            ),
-                        ))
-                    })?
-                    .to_string();
-
-                // Find parent folder UUID if path has multiple segments
-                let parent_folder_path = if path.contains("/") {
-                    let parent_path = Path::new(path)
-                        .parent()
-                        .and_then(|p| p.to_str())
-                        .ok_or_else(|| {
-                            CliError::ActionError(crate::actions::CliActionError::IoError(
-                                std::io::Error::new(
-                                    std::io::ErrorKind::InvalidInput,
-                                    "Invalid parent folder path",
-                                ),
-                            ))
-                        })?;
-
-                    if !parent_path.is_empty() && normalize_path(parent_path) != "/" {
-                        Some(parent_path.to_string())
-                    } else {
-                        None // Root folder
-                    }
-                } else {
+                let (parent, folder_name) =
+                    crate::model::split_remote_path(path).ok_or_else(|| {
+                        CliError::MissingRequiredArgument("Invalid folder path".into())
+                    })?;
+                let parent_folder_uuid = if parent == "/" {
                     None
-                };
-
-                let parent_folder_uuid = if let Some(parent_path) = parent_folder_path {
-                    Some(resolve_folder_uuid_by_path(&mut api, &tenant, &parent_path).await?)
                 } else {
-                    None
+                    Some(resolve_folder_uuid_by_path(&mut api, &tenant, &parent).await?)
                 };
 
                 // Create the new folder or get existing folder UUID

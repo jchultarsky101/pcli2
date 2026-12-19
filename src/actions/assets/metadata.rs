@@ -32,11 +32,6 @@ pub async fn metadata_inference(sub_matches: &ArgMatches) -> Result<(), CliError
     let mut api = PhysnaApiClient::try_default()?;
     let tenant = get_tenant(&mut api, sub_matches, &configuration).await?;
 
-    // Get the reference asset path
-    let asset_path = sub_matches
-        .get_one::<String>("path")
-        .ok_or_else(|| CliError::MissingRequiredArgument("path".to_string()))?;
-
     // Get the metadata field names to copy
     let metadata_names: Vec<String> = crate::actions::utils::split_list_values(
         sub_matches
@@ -65,8 +60,32 @@ pub async fn metadata_inference(sub_matches: &ArgMatches) -> Result<(), CliError
     )
     .unwrap_or_else(|_| crate::format::OutputFormat::Json(format_options.clone()));
 
-    // Get the reference asset
-    let reference_asset = api.get_asset_by_path(&tenant.uuid, asset_path).await?;
+    let (reference_asset, siblings) = if let Some(id) = sub_matches.get_one::<uuid::Uuid>("uuid") {
+        let source = api.asset_response_by_uuid(&tenant.uuid, id).await?;
+        let siblings = if exclusive {
+            let parent = source.folder_id.or(source.parent_folder_id);
+            let listing = api
+                .list_assets_by_parent_folder_uuid(&tenant.uuid, parent.as_ref())
+                .await?;
+            if listing.get(id).is_none() {
+                return Err(CliError::InvalidArgument(
+                    "Cannot verify the reference asset's parent folder. No metadata was changed."
+                        .into(),
+                ));
+            }
+            Some(listing)
+        } else {
+            None
+        };
+        (source.into(), siblings)
+    } else {
+        let path = sub_matches
+            .get_one::<String>("path")
+            .ok_or_else(|| CliError::MissingRequiredArgument("path or uuid".into()))?;
+        let (asset, listing) = api.asset_with_listing(&tenant.uuid, path).await?;
+        (asset, exclusive.then_some(listing))
+    };
+    let asset_path = reference_asset.path();
 
     // Check if the reference asset has any of the requested metadata fields BEFORE performing expensive geometric search
     let reference_metadata = reference_asset.metadata();
@@ -99,19 +118,6 @@ pub async fn metadata_inference(sub_matches: &ArgMatches) -> Result<(), CliError
     let dry_run = sub_matches.get_flag(crate::commands::params::PARAMETER_DRY_RUN);
     let mut targets = Vec::new();
 
-    // Extract the parent folder path from the reference asset
-    let reference_parent_folder_path = {
-        let path_str = reference_asset.path().to_string();
-        let path_parts: Vec<&str> = path_str.split('/').collect();
-        if path_parts.len() > 1 {
-            // Join all parts except the last one (filename) to get the parent folder path
-            path_parts[..path_parts.len() - 1].join("/")
-        } else {
-            // If there's only one part, the parent is root
-            "".to_string()
-        }
-    };
-
     for match_result in search_results.matches {
         // The reference asset matches itself at 100%; copying its own
         // metadata onto itself is a no-op that inflates the updated count.
@@ -119,22 +125,13 @@ pub async fn metadata_inference(sub_matches: &ArgMatches) -> Result<(), CliError
             continue;
         }
 
-        // If exclusive flag is set, only process assets in the same parent folder
-        if exclusive {
-            let candidate_parent_folder_path = {
-                let path_str = match_result.asset.path.clone();
-                let path_parts: Vec<&str> = path_str.split('/').collect();
-                if path_parts.len() > 1 {
-                    path_parts[..path_parts.len() - 1].join("/")
-                } else {
-                    "".to_string()
-                }
-            };
-
-            // Skip if the candidate asset is not in the same parent folder as the reference
-            if candidate_parent_folder_path != reference_parent_folder_path {
-                continue;
-            }
+        // Search paths are display data. Only a UUID in the source folder
+        // listing may receive metadata in exclusive mode.
+        if siblings
+            .as_ref()
+            .is_some_and(|list| list.get(&match_result.asset.uuid).is_none())
+        {
+            continue;
         }
 
         targets.push(match_result.asset);
@@ -209,7 +206,7 @@ pub async fn metadata_inference(sub_matches: &ArgMatches) -> Result<(), CliError
             for target in &targets {
                 for (field_name, field_value) in &metadata {
                     if let Err(e) = wtr.serialize([
-                        asset_path, // REFERENCE_ASSET_PATH - the reference asset path
+                        &asset_path, // REFERENCE_ASSET_PATH - the reference asset path
                         &target.path,
                         field_name,                         // FIELD_NAME
                         field_value.as_str().unwrap_or(""), // FIELD_VALUE

@@ -14,7 +14,7 @@ mod format_and_model_tests {
         fn test_basic_path_normalization() {
             assert_eq!(normalize_path("/myroot/mysub/more/"), "/myroot/mysub/more");
             assert_eq!(normalize_path("myroot/mysub/more"), "/myroot/mysub/more");
-            assert_eq!(normalize_path("/HOME"), "/");
+            assert_eq!(normalize_path("/HOME"), "/HOME");
             assert_eq!(normalize_path("////"), "/");
         }
 
@@ -34,17 +34,17 @@ mod format_and_model_tests {
         }
 
         #[test]
-        fn test_home_handling_case_insensitive() {
-            assert_eq!(normalize_path("/HOME"), "/");
-            assert_eq!(normalize_path("/home"), "/");
-            assert_eq!(normalize_path("/HOME/"), "/");
-            assert_eq!(normalize_path("/home/"), "/");
-            assert_eq!(normalize_path("/HOME/test"), "/test");
-            assert_eq!(normalize_path("/home/test"), "/test");
-            assert_eq!(normalize_path("/HOME/test/"), "/test");
-            assert_eq!(normalize_path("/home/test/"), "/test");
-            assert_eq!(normalize_path("/HoMe"), "/");
-            assert_eq!(normalize_path("/hOmE/test"), "/test");
+        fn test_only_exact_home_is_the_root() {
+            assert_eq!(normalize_path("/HOME"), "/HOME");
+            assert_eq!(normalize_path("/home"), "/home");
+            assert_eq!(normalize_path("/HOME/"), "/HOME");
+            assert_eq!(normalize_path("/home/"), "/home");
+            assert_eq!(normalize_path("/HOME/test"), "/HOME/test");
+            assert_eq!(normalize_path("/home/test"), "/home/test");
+            assert_eq!(normalize_path("/HOME/test/"), "/HOME/test");
+            assert_eq!(normalize_path("/home/test/"), "/home/test");
+            assert_eq!(normalize_path("/HoMe"), "/HoMe");
+            assert_eq!(normalize_path("/hOmE/test"), "/hOmE/test");
         }
 
         #[test]
@@ -83,7 +83,7 @@ mod format_and_model_tests {
         fn test_complex_paths() {
             assert_eq!(
                 normalize_path("/HOME/Root/Folder//Subfolder///"),
-                "/Root/Folder/Subfolder"
+                "/HOME/Root/Folder/Subfolder"
             );
             assert_eq!(
                 normalize_path("//Root//Folder//Subfolder//"),
@@ -99,20 +99,20 @@ mod format_and_model_tests {
         fn test_whitespace_handling() {
             assert_eq!(normalize_path("  /test  "), "/test");
             assert_eq!(normalize_path("\t/test\n"), "/test");
-            assert_eq!(normalize_path("  /HOME/test  "), "/test");
+            assert_eq!(normalize_path("  /HOME/test  "), "/HOME/test");
         }
 
         #[test]
         fn test_home_prefix_variations() {
-            // Test that /HOME prefix is removed regardless of case
-            assert_eq!(normalize_path("/HOME/Folder"), "/Folder");
-            assert_eq!(normalize_path("/home/Folder"), "/Folder");
+            // Only /Home is an alias.
+            assert_eq!(normalize_path("/HOME/Folder"), "/HOME/Folder");
+            assert_eq!(normalize_path("/home/Folder"), "/home/Folder");
             assert_eq!(normalize_path("/Home/Folder"), "/Folder");
-            assert_eq!(normalize_path("/hOmE/Folder"), "/Folder");
+            assert_eq!(normalize_path("/hOmE/Folder"), "/hOmE/Folder");
 
             // Test with trailing slash
-            assert_eq!(normalize_path("/HOME/Folder/"), "/Folder");
-            assert_eq!(normalize_path("/home/Folder/"), "/Folder");
+            assert_eq!(normalize_path("/HOME/Folder/"), "/HOME/Folder");
+            assert_eq!(normalize_path("/home/Folder/"), "/home/Folder");
         }
     }
 

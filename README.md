@@ -73,6 +73,7 @@ pcli2 folder list --format tree
 
 ## Find similar parts
 
+Physna folder and asset names are **case-sensitive** on every platform.
 Choose a folder from the tree and replace `/Parts` below with its path.
 List the assets, then use the path of an existing model as your reference.
 

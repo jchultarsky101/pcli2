@@ -12,7 +12,7 @@ use mime_guess;
 use reqwest;
 use serde_json;
 use serde_urlencoded;
-use std::path::Path;
+
 use tracing::{debug, error, trace, warn};
 use uuid::Uuid;
 
@@ -85,7 +85,10 @@ pub enum ApiError {
     PathNotFound(String),
 
     /// A folder path did not resolve to an existing folder
-    #[error("Folder not found: {0}")]
+    #[error("Path '{0}' is ambiguous. Specify the exact UUID instead.")]
+    AmbiguousPath(String),
+
+    #[error("Folder not found: {0}. Physna paths are case-sensitive.")]
     FolderNotFound(String),
 
     #[error("Invalid path for asset. Check asset name: {0}")]
@@ -183,6 +186,7 @@ impl ApiError {
             | ApiError::MetadataTypeMismatch { .. } => PcliExitCode::ApiError,
             ApiError::NotFoundError(_)
             | ApiError::PathNotFound(_)
+            | ApiError::AmbiguousPath(_)
             | ApiError::FolderNotFound(_)
             | ApiError::InvalidAssetPath(_) => PcliExitCode::NotFound,
             ApiError::JsonError(_) => PcliExitCode::DataError,
@@ -1260,37 +1264,6 @@ impl PhysnaApiClient {
 
         trace!("Constructed URL for asset listing: {}", url);
         self.get(&url).await
-    }
-
-    pub(crate) fn get_parent_folder_path<S: AsRef<str>>(asset_path: S) -> Result<String, ApiError> {
-        let asset_path = asset_path.as_ref();
-        let path = Path::new(asset_path);
-        let parent = path
-            .parent()
-            .ok_or_else(|| ApiError::InvalidAssetPath(asset_path.to_owned()))?;
-
-        // Convert the parent path to string
-        let parent_str = parent
-            .to_str()
-            .ok_or_else(|| ApiError::InvalidAssetPath(asset_path.to_owned()))?;
-
-        // Handle the case where the parent is root "/"
-        let normalized_parent = if parent_str.is_empty() {
-            "/".to_string()
-        } else if parent_str.starts_with('/') {
-            parent_str.to_string()
-        } else {
-            format!("/{}", parent_str)
-        };
-
-        Ok(normalized_parent)
-    }
-
-    pub(crate) fn asset_name_from_path(path: &str) -> Option<String> {
-        Path::new(path)
-            .file_name()
-            .and_then(|s| s.to_str())
-            .map(|s| s.to_string())
     }
 
     /// The type a new metadata field is registered with: the declared type when

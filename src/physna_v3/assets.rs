@@ -1,6 +1,7 @@
 //! Assets: listing, lookup, creation, moves and dependencies.
 
 use super::*;
+use std::path::Path;
 
 impl PhysnaApiClient {
     /// List all assets in a specific folder by folder UUID
@@ -116,7 +117,7 @@ impl PhysnaApiClient {
         &mut self,
         tenant_uuid: &Uuid,
         parent_folder_path: &str,
-        mut on_progress: F,
+        on_progress: F,
     ) -> Result<AssetList, ApiError>
     where
         F: FnMut(usize, usize, usize),
@@ -132,6 +133,16 @@ impl PhysnaApiClient {
             .resolve_folder_uuid_by_path(tenant_uuid, parent_folder_path)
             .await?;
 
+        self.list_assets_in_subtree(tenant_uuid, parent_folder_uuid, on_progress)
+            .await
+    }
+
+    pub(crate) async fn list_assets_in_subtree<F: FnMut(usize, usize, usize)>(
+        &mut self,
+        tenant_uuid: &Uuid,
+        parent_folder_uuid: Option<Uuid>,
+        mut on_progress: F,
+    ) -> Result<AssetList, ApiError> {
         // Without the hierarchy there is no way to enumerate descendants. This used to
         // fall back to listing only the folder's direct children, which is a silent
         // lie: the caller asked for a recursive scan and got a non-recursive one, with
@@ -153,7 +164,7 @@ impl PhysnaApiClient {
                 if subtree.is_empty() {
                     return Err(ApiError::FolderHierarchyUnavailable(format!(
                         "'{}' is not present in the cached folder hierarchy",
-                        parent_folder_path
+                        uuid
                     )));
                 }
                 (subtree, false)
@@ -195,10 +206,10 @@ impl PhysnaApiClient {
         }
 
         debug!(
-            "Found {} assets across {} folder(s) under path: {}",
+            "Found {} assets across {} folder(s) under folder: {:?}",
             assets.len(),
             subtree_uuids.len(),
-            parent_folder_path
+            parent_folder_uuid
         );
 
         Ok(assets)
@@ -218,6 +229,17 @@ impl PhysnaApiClient {
         tenant_uuid: &Uuid,
         asset_uuid: &Uuid,
     ) -> Result<Asset, ApiError> {
+        Ok(self
+            .asset_response_by_uuid(tenant_uuid, asset_uuid)
+            .await?
+            .into())
+    }
+
+    pub(crate) async fn asset_response_by_uuid(
+        &mut self,
+        tenant_uuid: &Uuid,
+        asset_uuid: &Uuid,
+    ) -> Result<crate::model::AssetResponse, ApiError> {
         debug!(
             "Getting asset details for tenant_uuid: {}, asset_uuid: {}",
             tenant_uuid, asset_uuid
@@ -231,7 +253,7 @@ impl PhysnaApiClient {
             "Successfully retrieved asset details for asset_id: {}",
             asset_uuid
         );
-        Ok(response.asset.into())
+        Ok(response.asset)
     }
 
     pub async fn get_asset_by_path<S: AsRef<str>>(
@@ -239,18 +261,28 @@ impl PhysnaApiClient {
         tenant_uuid: &Uuid,
         asset_path: S,
     ) -> Result<Asset, ApiError> {
-        let asset_path = asset_path.as_ref();
-        let parent_folder_path = Self::get_parent_folder_path(asset_path)?;
+        Ok(self
+            .asset_with_listing(tenant_uuid, asset_path.as_ref())
+            .await?
+            .0)
+    }
+
+    /// Keep the exact membership snapshot for commands that also need siblings.
+    pub(crate) async fn asset_with_listing(
+        &mut self,
+        tenant_uuid: &Uuid,
+        asset_path: &str,
+    ) -> Result<(Asset, AssetList), ApiError> {
+        let (parent_folder_path, name) = crate::model::split_remote_path(asset_path)
+            .ok_or_else(|| ApiError::InvalidAssetPath(asset_path.to_owned()))?;
         let assets = self
             .list_assets_by_parent_folder_path(tenant_uuid, &parent_folder_path)
             .await?;
-        match Self::asset_name_from_path(asset_path) {
-            Some(asset_name) => assets
-                .find_by_name(&asset_name)
-                .cloned()
-                .ok_or(ApiError::PathNotFound(asset_path.to_owned())),
-            None => Err(ApiError::InvalidAssetPath(asset_path.to_owned())),
-        }
+        let asset = assets
+            .unique_asset(&name, asset_path)?
+            .cloned()
+            .ok_or_else(|| ApiError::PathNotFound(asset_path.to_owned()))?;
+        Ok((asset, assets))
     }
 
     /// Delete an asset by ID
@@ -614,10 +646,10 @@ impl PhysnaApiClient {
                     let mut client = client_template;
 
                     // Upload the file
-                    let asset_path = match folder_path.trim_matches('/') {
-                        "" => file_name.to_string_lossy().into_owned(),
-                        parent => format!("/{}/{}", parent, file_name.to_string_lossy()),
-                    };
+                    let asset_path = crate::actions::utils::asset_path_for(
+                        &folder_path,
+                        &file_name.to_string_lossy(),
+                    );
                     debug!(
                         "Uploading file: {}, as asset_path: {}, folder_uuid: {:?}",
                         path_str, asset_path, folder_uuid

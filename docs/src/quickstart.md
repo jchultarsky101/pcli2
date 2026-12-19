@@ -85,6 +85,11 @@ If no tenants are enabled, check your account access with your administrator.
 
 ## Basic Navigation
 
+Copy folder and asset names exactly, including capitalization. To use an ID
+in a script, run `pcli2 folder resolve --folder-path /Home/MyFolder` and pass
+its output to `pcli2 asset list --folder-uuid <UUID>`. Root is a special case.
+Use `--folder-path /` for root.
+
 Learn to navigate your Physna tenant using PCLI2:
 
 ```bash

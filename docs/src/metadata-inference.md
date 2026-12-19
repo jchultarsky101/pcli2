@@ -21,6 +21,11 @@ pcli2 asset metadata inference --path /Home/Parts/Bolt-M8x20.stl \
   --name Material --threshold 90 --exclusive --dry-run --format csv --headers
 ```
 
+Use `--uuid` instead of `--path` to identify the reference directly. With
+`--exclusive`, PCLI2 checks candidate UUIDs against the contents of the
+reference asset's parent folder. If it cannot verify the reference's
+membership, it stops before writing.
+
 Omit `--exclusive` to search across the tenant. To apply the same folder-scoped
 operation, remove `--dry-run`. The command writes without prompting.
 

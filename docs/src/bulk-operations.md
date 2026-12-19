@@ -40,6 +40,13 @@ pcli2 asset metadata create-batch --input "metadata.csv" --continue-on-error
 pcli2 folder thumbnail --folder-path "/Home/Folder/" --progress --concurrent 3
 ```
 
+## Upload destinations
+
+Use the exact folder name or its UUID. The upload API requires a full path,
+so PCLI2 uses the stored capitalization and rejects ambiguous destinations.
+If a missing destination differs from an existing folder only in case,
+`folder upload` stops. Create the new folder explicitly if you want both names.
+
 ## Resuming Interrupted Runs
 
 Every long-running command can pick up where it stopped:

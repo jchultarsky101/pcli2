@@ -281,7 +281,15 @@ pub async fn create_report(sub_matches: &ArgMatches) -> Result<(), CliError> {
     let tenant = ctx.tenant().clone();
 
     // Folder paths become ids; the root has none, so "/" means the root assets.
-    let mut folder_ids = Vec::new();
+    let ids = |key: &str| {
+        sub_matches
+            .get_many::<uuid::Uuid>(key)
+            .into_iter()
+            .flatten()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+    };
+    let mut folder_ids = ids(crate::commands::params::PARAMETER_FOLDER_UUID);
     for path in &folder_paths {
         if crate::model::normalize_path(path) == "/" {
             if !include_home {
@@ -296,7 +304,7 @@ pub async fn create_report(sub_matches: &ArgMatches) -> Result<(), CliError> {
             crate::actions::folders::resolve_folder_uuid_by_path(ctx.api(), &tenant, path).await?;
         folder_ids.push(id.to_string());
     }
-    let mut excluded_folder_ids = Vec::new();
+    let mut excluded_folder_ids = ids(crate::commands::report::PARAMETER_EXCLUDE_FOLDER_UUID);
     for path in &excluded_paths {
         let id =
             crate::actions::folders::resolve_folder_uuid_by_path(ctx.api(), &tenant, path).await?;

@@ -20,6 +20,7 @@ pub const PARAMETER_STATUS: &str = "status";
 pub const PARAMETER_FILE_FORMAT: &str = "format";
 pub const PARAMETER_MIN_THRESHOLD: &str = "min-threshold";
 pub const PARAMETER_MAX_THRESHOLD: &str = "max-threshold";
+pub const PARAMETER_EXCLUDE_FOLDER_UUID: &str = "exclude-folder-uuid";
 pub const PARAMETER_EXCLUDE_FOLDER_PATH: &str = "exclude-folder-path";
 pub const PARAMETER_EXCLUDE_ASSEMBLIES: &str = "exclude-assemblies";
 pub const PARAMETER_EXCLUDE_EXACT_DUPLICATES: &str = "exclude-exact-duplicates";
@@ -165,15 +166,25 @@ pub fn report_command() -> Command {
                         .help("Maximum similarity to include (0 to 100)"),
                 )
                 .arg(
+                    crate::commands::params::folder_uuid_parameter().required(false)
+                        .action(ArgAction::Append).conflicts_with(PARAMETER_FOLDER_PATH),
+                )
+                .arg(
+                    Arg::new(PARAMETER_EXCLUDE_FOLDER_UUID).long(PARAMETER_EXCLUDE_FOLDER_UUID)
+                        .value_parser(clap::value_parser!(uuid::Uuid)).action(ArgAction::Append)
+                        .conflicts_with(PARAMETER_EXCLUDE_FOLDER_PATH)
+                        .help("Exclude a subfolder by UUID (repeatable)"),
+                )
+                .arg(
                     Arg::new(PARAMETER_FOLDER_PATH)
-                        .long(PARAMETER_FOLDER_PATH)
+                        .long(PARAMETER_FOLDER_PATH).value_parser(crate::commands::params::remote_path)
                         .num_args(1)
                         .action(ArgAction::Append)
                         .help("Folder to search, subfolders included (repeatable); '/' means the root assets, see --include-home"),
                 )
                 .arg(
                     Arg::new(PARAMETER_EXCLUDE_FOLDER_PATH)
-                        .long(PARAMETER_EXCLUDE_FOLDER_PATH)
+                        .long(PARAMETER_EXCLUDE_FOLDER_PATH).value_parser(crate::commands::params::remote_path)
                         .num_args(1)
                         .action(ArgAction::Append)
                         .help("Subfolder of a searched folder to leave out, with its own subfolders (repeatable)"),

@@ -138,6 +138,34 @@ fn prompt_for_credential(label: &str, secret: bool) -> Option<String> {
 }
 
 pub async fn execute_command(commands: clap::ArgMatches) -> Result<(), CliError> {
+    let mut leaf = &commands;
+    let mut verb = "";
+    while let Some((name, args)) = leaf.subcommand() {
+        verb = name;
+        leaf = args;
+    }
+    if matches!(
+        verb,
+        COMMAND_CREATE
+            | COMMAND_CREATE_BATCH
+            | COMMAND_DELETE
+            | COMMAND_UPLOAD
+            | COMMAND_MOVE
+            | COMMAND_REPROCESS
+            | COMMAND_RESOLVE_DEPENDENCY
+            | COMMAND_INFERENCE
+            | "rename"
+            | "set"
+            | "clear"
+            | "update"
+            | "replace"
+    ) {
+        return pcli2::folder_cache::FolderCache::with_fresh_tree(dispatch(commands)).await;
+    }
+    dispatch(commands).await
+}
+
+async fn dispatch(commands: clap::ArgMatches) -> Result<(), CliError> {
     trace!("Executing CLI command");
 
     match commands.subcommand() {

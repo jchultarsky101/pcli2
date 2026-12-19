@@ -116,6 +116,10 @@ impl FolderHierarchy {
             // Add all folders to the hierarchy
             for folder in response.folders {
                 let folder_uuid = folder.uuid;
+                // A repeated page is not a second folder or a second child link.
+                if hierarchy.nodes.contains_key(&folder_uuid) {
+                    continue;
+                }
                 let parent_uuid = folder.parent_folder_uuid;
 
                 // Create node and add to hierarchy
@@ -221,7 +225,11 @@ impl FolderHierarchy {
     /// A FolderList containing only the direct children of the specified folder
     pub fn get_children_by_path(&self, folder_path: &str) -> Option<crate::model::FolderList> {
         // Find the folder node at the specified path
-        let target_node = self.get_folder_by_path(folder_path)?;
+        self.children_by_uuid(self.get_folder_by_path(folder_path)?.uuid())
+    }
+
+    pub(crate) fn children_by_uuid(&self, id: &Uuid) -> Option<crate::model::FolderList> {
+        let target_node = self.nodes.get(id)?;
 
         let mut folder_list = crate::model::FolderList::empty();
 
@@ -320,69 +328,32 @@ impl FolderHierarchy {
     /// * `Some(&FolderNode)` - If a folder with the specified path exists
     /// * `None` - If no folder with the specified path exists
     pub fn get_folder_by_path(&self, path: &str) -> Option<&FolderNode> {
-        // Handle the root path specially
-        if path == "/" {
-            // For root path, we can't return a single node since it represents all root folders
-            // This case is handled specially in filter_by_path
-            return None;
-        }
-
-        let clean_path = path.strip_prefix('/').unwrap_or(path);
-        let path_parts: Vec<&str> = clean_path.split('/').collect();
-
-        // Start from root folders
-        self.find_folder_by_path_parts(&self.root_uuids, &path_parts)
+        self.resolve_path(path).ok().flatten()
     }
 
-    /// Find a folder node by path parts recursively
-    ///
-    /// # Arguments
-    /// * `folder_ids` - The IDs of folders to search within
-    /// * `path_parts` - The remaining path parts to match
-    ///
-    /// # Returns
-    /// * `Some(&FolderNode)` - If a folder matching the path parts is found
-    /// * `None` - If no matching folder is found
-    fn find_folder_by_path_parts(
+    /// Resolve each name within its parent. Never let listing order select a UUID.
+    pub(crate) fn resolve_path(
         &self,
-        folder_ids: &[Uuid],
-        path_parts: &[&str],
-    ) -> Option<&FolderNode> {
-        if path_parts.is_empty() {
-            return None;
+        path: &str,
+    ) -> Result<Option<&FolderNode>, crate::physna_v3::ApiError> {
+        let normalized = crate::model::normalize_path(path);
+        let mut ids = &self.root_uuids;
+        let mut found = None;
+        for component in normalized.split('/').filter(|part| !part.is_empty()) {
+            let mut matches = ids
+                .iter()
+                .filter_map(|id| self.nodes.get(id))
+                .filter(|node| node.name() == component);
+            let Some(node) = matches.next() else {
+                return Ok(None);
+            };
+            if matches.any(|other| other.uuid() != node.uuid()) {
+                return Err(crate::physna_v3::ApiError::AmbiguousPath(path.to_owned()));
+            }
+            ids = &node.children;
+            found = Some(node);
         }
-
-        let current_part = path_parts[0];
-
-        // Find folder with matching name among the given folder IDs
-        // Use case-insensitive comparison for better cross-platform compatibility
-        // (Windows users expect case-insensitive folder matching)
-        let candidates: Vec<&FolderNode> = folder_ids
-            .iter()
-            .filter_map(|folder_id| self.nodes.get(folder_id))
-            .filter(|node| node.name().eq_ignore_ascii_case(current_part))
-            .collect();
-        if candidates.len() > 1 {
-            // Siblings that differ only by case (or not at all) are legal on the
-            // server; a path cannot tell them apart. Say so rather than silently
-            // picking whichever the listing returned first.
-            tracing::warn!(
-                "'{}' matches {} sibling folders ({}); using the first. Address the folder by --folder-uuid to be exact.",
-                current_part,
-                candidates.len(),
-                candidates
-                    .iter()
-                    .map(|node| format!("{} ({})", node.name(), node.folder.uuid))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            );
-        }
-        let node = candidates.first()?;
-        if path_parts.len() == 1 {
-            Some(node)
-        } else {
-            self.find_folder_by_path_parts(&node.children, &path_parts[1..])
-        }
+        Ok(found)
     }
 
     /// Get the full path for a folder by its ID
@@ -444,7 +415,11 @@ impl FolderHierarchy {
         }
 
         // Find the folder node at the specified path
-        let target_node = self.get_folder_by_path(path)?;
+        self.filter_by_uuid(self.get_folder_by_path(path)?.uuid())
+    }
+
+    pub(crate) fn filter_by_uuid(&self, id: &Uuid) -> Option<FolderHierarchy> {
+        let target_node = self.nodes.get(id)?;
 
         // Create a new hierarchy with only the subtree
         let mut filtered_hierarchy = FolderHierarchy::new();
@@ -609,7 +584,7 @@ mod tests {
     use std::collections::HashMap;
 
     #[test]
-    fn test_case_insensitive_folder_matching() {
+    fn test_exact_folder_matching() {
         // Create a folder hierarchy with mixed-case folder names
         let mut nodes = HashMap::new();
 
@@ -639,21 +614,21 @@ mod tests {
         assert!(hierarchy.get_folder_by_path("Photos and Models").is_some());
 
         // Test lowercase match
-        assert!(hierarchy.get_folder_by_path("photos and models").is_some());
+        assert!(hierarchy.get_folder_by_path("photos and models").is_none());
 
         // Test uppercase match
-        assert!(hierarchy.get_folder_by_path("PHOTOS AND MODELS").is_some());
+        assert!(hierarchy.get_folder_by_path("PHOTOS AND MODELS").is_none());
 
         // Test mixed case match
-        assert!(hierarchy.get_folder_by_path("photos AND Models").is_some());
+        assert!(hierarchy.get_folder_by_path("photos AND Models").is_none());
 
         // Test with leading slash
         assert!(hierarchy.get_folder_by_path("/Photos and Models").is_some());
-        assert!(hierarchy.get_folder_by_path("/photos and models").is_some());
+        assert!(hierarchy.get_folder_by_path("/photos and models").is_none());
     }
 
     #[test]
-    fn test_nested_case_insensitive_matching() {
+    fn test_nested_exact_matching() {
         // Create a nested folder hierarchy
         let mut nodes = HashMap::new();
 
@@ -706,13 +681,13 @@ mod tests {
             .is_some());
         assert!(hierarchy
             .get_folder_by_path("parent/child folder")
-            .is_some());
+            .is_none());
         assert!(hierarchy
             .get_folder_by_path("PARENT/CHILD FOLDER")
-            .is_some());
+            .is_none());
         assert!(hierarchy
             .get_folder_by_path("parent/Child Folder")
-            .is_some());
+            .is_none());
     }
 
     /// Build a folder with the given name, parent and children, for traversal tests.

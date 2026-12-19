@@ -238,15 +238,19 @@ pub fn tenant_command() -> Command {
                         .long_about(
                             "List the assets that have no metadata value at all, oldest first. \
                              Demo assets uploaded by Physna are left out. Narrow the listing with \
-                             --folder-path and --extension (both repeatable).",
+                             --folder-path or --folder-uuid, plus --extension (all repeatable).",
                         )
                         .arg(tenant_parameter())
                         .arg(
                             Arg::new(PARAMETER_FOLDER_PATH)
-                                .long(PARAMETER_FOLDER_PATH)
+                                .long(PARAMETER_FOLDER_PATH).value_parser(crate::commands::params::remote_path)
                                 .num_args(1)
                                 .action(clap::ArgAction::Append)
                                 .help("Only assets under this folder path (repeatable)"),
+                        )
+                        .arg(
+                            crate::commands::params::folder_uuid_parameter().required(false)
+                                .action(clap::ArgAction::Append).conflicts_with(PARAMETER_FOLDER_PATH),
                         )
                         .arg(
                             Arg::new(PARAMETER_EXTENSION)

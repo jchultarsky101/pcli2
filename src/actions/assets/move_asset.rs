@@ -40,30 +40,18 @@ pub async fn move_asset(sub_matches: &ArgMatches) -> Result<(), CliError> {
     progress.finish_and_clear();
     let asset = asset?;
 
-    // The destination: a UUID, a path that resolves to one, or the root (no UUID).
-    let (destination, destination_label): (Option<Uuid>, String) =
-        match (folder_uuid_param, folder_path_param) {
-            (Some(uuid), _) => (Some(*uuid), uuid.to_string()),
-            (None, Some(path)) => {
-                let normalized = crate::model::normalize_path(path);
-                if normalized == "/" {
-                    (None, "/".to_string())
-                } else {
-                    let uuid = crate::actions::folders::resolve_folder_uuid_by_path(
-                        ctx.api(),
-                        &tenant,
-                        path,
-                    )
-                    .await?;
-                    (Some(uuid), normalized)
-                }
-            }
-            (None, None) => {
-                return Err(CliError::MissingRequiredArgument(
-                    "Either --folder-uuid or --folder-path must be provided".to_string(),
-                ))
-            }
-        };
+    let destination = crate::actions::folders::resolve_folder_target(
+        ctx.api(),
+        &tenant,
+        folder_uuid_param,
+        folder_path_param,
+    )
+    .await?
+    .uuid();
+    let destination_label = folder_path_param
+        .map(crate::model::normalize_path)
+        .or_else(|| destination.map(|id| id.to_string()))
+        .unwrap_or_else(|| "/".into());
 
     if sub_matches.get_flag(crate::commands::params::PARAMETER_DRY_RUN) {
         println!(

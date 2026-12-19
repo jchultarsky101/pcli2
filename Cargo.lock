@@ -2074,6 +2074,7 @@ dependencies = [
  "ptree",
  "rand 0.10.4",
  "reqwest",
+ "roxmltree",
  "rust_xlsxwriter",
  "serde",
  "serde_json",
@@ -2453,6 +2454,15 @@ name = "roff"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "323c417e1d9665a65b263ec744ba09030cfb277e9daa0b018a4ab62e57bc8189"
+
+[[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "rust_xlsxwriter"

@@ -877,6 +877,7 @@ fn column_widths(report: &Report) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use roxmltree::{Document, Node};
 
     fn headers(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
@@ -1125,21 +1126,213 @@ mod tests {
 
     #[test]
     fn write_match_report_sorts_by_match_desc() {
-        // Rows given low-to-high; the workbook should sort high-to-low. We can't
-        // easily read the xlsx back, but we can verify the public entrypoint
-        // succeeds and returns the right row count.
+        // Include scores that would sort differently as strings.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sorted.xlsx");
         let r = write_match_report(
             headers(&[
                 "REFERENCE_ASSET_PATH",
                 "CANDIDATE_ASSET_PATH",
                 "MATCH_PERCENTAGE",
             ]),
-            rows(vec![vec!["a", "b", "50"], vec!["c", "d", "90"]]),
-            &std::env::temp_dir().join("pcli2_xlsx_report_sort_test.xlsx"),
+            rows(vec![
+                vec!["a", "b", "9"],
+                vec!["c", "d", "100"],
+                vec!["e", "f", "80.5"],
+            ]),
+            &path,
             &ReportProgress::disabled(),
         )
         .expect("write should succeed");
-        assert_eq!(r.rows, 2);
+        assert_eq!(r.rows, 3);
         assert_eq!(r.pairs, 0);
+
+        let xml = part(&path, "xl/worksheets/sheet1.xml");
+        let sheet = Document::parse(&xml).unwrap();
+        for (address, expected) in [("C3", "100"), ("C4", "80.5"), ("C5", "9")] {
+            let c = cell(&sheet, address);
+            assert!(matches!(c.attribute("t"), None | Some("n")));
+            assert_eq!(value(c), expected);
+        }
+    }
+
+    fn part(path: &Path, name: &str) -> String {
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
+        let mut xml = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name(name).unwrap(), &mut xml).unwrap();
+        xml
+    }
+
+    fn cell<'a>(sheet: &'a Document<'_>, address: &str) -> Node<'a, 'a> {
+        sheet
+            .descendants()
+            .find(|n| n.has_tag_name("c") && n.attribute("r") == Some(address))
+            .unwrap_or_else(|| panic!("missing cell {address}"))
+    }
+
+    fn value<'a>(c: Node<'a, '_>) -> &'a str {
+        c.children()
+            .find(|n| n.has_tag_name("v"))
+            .unwrap()
+            .text()
+            .unwrap()
+    }
+
+    // Cell styles, fills and shared strings use zero-based indices in separate tables.
+    fn table<'a>(doc: &'a Document<'_>, name: &str) -> Vec<Node<'a, 'a>> {
+        doc.descendants()
+            .find(|n| n.has_tag_name(name))
+            .unwrap()
+            .children()
+            .filter(Node::is_element)
+            .collect()
+    }
+
+    #[test]
+    fn exported_comparisons_have_highlights_and_external_links() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("styles.xlsx");
+        let url = "https://example.com/compare?a=1&b=2";
+        write_match_report(
+            headers(&[
+                "REFERENCE_ASSET_PATH",
+                "CANDIDATE_ASSET_PATH",
+                "MATCH_PERCENTAGE",
+                "REF_XUNITS",
+                "CAN_XUNITS",
+                "COMPARISON_URL",
+            ]),
+            rows(vec![
+                vec!["a", "b", "100", "mm", "mm", url],
+                vec!["c", "d", "97", "mm", "in", "local"],
+                vec!["e", "f", "95", "mm", "", ""],
+            ]),
+            &path,
+            &ReportProgress::disabled(),
+        )
+        .unwrap();
+        let xml = part(&path, "xl/worksheets/sheet1.xml");
+        let sheet = Document::parse(&xml).unwrap();
+        let styles_xml = part(&path, "xl/styles.xml");
+        let styles = Document::parse(&styles_xml).unwrap();
+        let formats = table(&styles, "cellXfs");
+        let fills = table(&styles, "fills");
+        for (row, rgb) in [(3, "FFC6EFCE"), (4, "FFFFC7CE"), (5, "FFFFEB9C")] {
+            for col in ["D", "E"] {
+                let address = format!("{col}{row}");
+                let style = cell(&sheet, &address)
+                    .attribute("s")
+                    .unwrap()
+                    .parse::<usize>()
+                    .unwrap();
+                let fill = formats[style]
+                    .attribute("fillId")
+                    .unwrap()
+                    .parse::<usize>()
+                    .unwrap();
+                let color = fills[fill]
+                    .descendants()
+                    .find(|n| n.has_tag_name("fgColor"))
+                    .unwrap();
+                assert_eq!(color.attribute("rgb"), Some(rgb), "{address}");
+            }
+        }
+        let links = table(&sheet, "hyperlinks");
+        assert_eq!(links.len(), 1);
+        assert_eq!(links[0].attribute("ref"), Some("F3"));
+        let id = links[0]
+            .attributes()
+            .find(|a| a.name() == "id")
+            .unwrap()
+            .value();
+        let rel_xml = part(&path, "xl/worksheets/_rels/sheet1.xml.rels");
+        let rels = Document::parse(&rel_xml).unwrap();
+        let link = rels
+            .descendants()
+            .find(|n| n.attribute("Id") == Some(id))
+            .unwrap();
+        assert_eq!(link.attribute("TargetMode"), Some("External"));
+        assert_eq!(link.attribute("Target"), Some(url));
+    }
+
+    #[test]
+    fn summary_counts_pairs_and_assigns_boundary_scores_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("summary.xlsx");
+        let scores = [
+            "100", "99.9", "99", "98", "97", "95", "90", "89.9", "88", "unknown",
+        ];
+        let records = scores
+            .iter()
+            .map(|score| vec!["a".into(), "b".into(), score.to_string()])
+            .collect();
+        write_match_report_with_summary(
+            headers(&REQUIRED_COLUMNS),
+            records,
+            &path,
+            &ReportProgress::disabled(),
+            &[("Folder".into(), "/Parts".into())],
+        )
+        .unwrap();
+        let xml = part(&path, "xl/worksheets/sheet2.xml");
+        let sheet = Document::parse(&xml).unwrap();
+        let strings_xml = part(&path, "xl/sharedStrings.xml");
+        let strings = Document::parse(&strings_xml).unwrap();
+        let labels = table(&strings, "sst");
+        // The nonnumeric score counts toward the total but belongs to no band.
+        for (row, label, count) in [
+            (3, "Pairs", "10"),
+            (6, "100% (identical)", "1"),
+            (7, "99% to under 100%", "2"),
+            (8, "95% to under 99%", "3"),
+            (9, "90% to under 95%", "1"),
+            (10, "Under 90%", "2"),
+        ] {
+            let index = value(cell(&sheet, &format!("A{row}")))
+                .parse::<usize>()
+                .unwrap();
+            assert_eq!(
+                labels[index].first_element_child().unwrap().text(),
+                Some(label)
+            );
+            assert_eq!(value(cell(&sheet, &format!("B{row}"))), count, "{label}");
+        }
+    }
+
+    #[test]
+    fn large_export_preserves_unicode_and_xml_special_characters() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("unicode.xlsx");
+        let reference = |i| format!("/齿轮/⚙️ München & <部品> '{i}'.stl");
+        let records = (0..10_000)
+            .map(|i| vec![reference(i), "candidate".into(), "99".into()])
+            .collect();
+        write_match_report(
+            headers(&REQUIRED_COLUMNS),
+            records,
+            &path,
+            &ReportProgress::disabled(),
+        )
+        .unwrap();
+        let xml = part(&path, "xl/worksheets/sheet1.xml");
+        let sheet = Document::parse(&xml).unwrap();
+        let strings_xml = part(&path, "xl/sharedStrings.xml");
+        let strings = Document::parse(&strings_xml).unwrap();
+        let strings = table(&strings, "sst");
+        let rows = table(&sheet, "sheetData");
+        assert_eq!(rows.len(), 10_002);
+        for (i, row) in rows.iter().skip(2).enumerate() {
+            let c = row.first_element_child().unwrap();
+            assert_eq!(c.attribute("t"), Some("s"));
+            let index = value(c).parse::<usize>().unwrap();
+            assert_eq!(
+                strings[index]
+                    .first_element_child()
+                    .unwrap()
+                    .text()
+                    .unwrap(),
+                reference(i)
+            );
+        }
     }
 }

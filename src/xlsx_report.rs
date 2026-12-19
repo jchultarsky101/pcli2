@@ -664,7 +664,7 @@ fn write_workbook(
     // Serializing and zipping the workbook happens entirely inside `save`, with no
     // way to report from within, so the message has to stand for the whole step.
     progress.phase(format!("Saving {}...", output.display()));
-    workbook.save(output)?;
+    save_workbook(&mut workbook, output)?;
     info!(
         rows = stats.rows,
         pairs = stats.pairs,
@@ -675,6 +675,27 @@ fn write_workbook(
     );
 
     Ok(stats)
+}
+
+/// Stack given to the thread that saves the workbook.
+const SAVE_STACK_SIZE: usize = 8 * 1024 * 1024;
+
+/// Saves `workbook` to `output` on a thread with a stack of its own.
+///
+/// Compressing the workbook overflowed the 1 MiB main thread Windows provides, in a
+/// debug build, so the save does not depend on how much stack the caller has left.
+fn save_workbook(workbook: &mut Workbook, output: &Path) -> Result<(), XlsxReportError> {
+    std::thread::scope(|scope| {
+        let saver = std::thread::Builder::new()
+            .name("xlsx-save".to_string())
+            .stack_size(SAVE_STACK_SIZE)
+            .spawn_scoped(scope, || workbook.save(output))
+            .map_err(XlsxError::IoError)?;
+        match saver.join() {
+            Ok(saved) => Ok(saved?),
+            Err(panic) => std::panic::resume_unwind(panic),
+        }
+    })
 }
 
 /// The "Summary" worksheet: the caller's lines, then the pair count and how the
@@ -865,6 +886,46 @@ mod tests {
         list.into_iter()
             .map(|r| r.into_iter().map(String::from).collect())
             .collect()
+    }
+
+    #[test]
+    fn a_workbook_is_saved_from_a_thread_with_a_small_stack() {
+        // Windows gives the main thread 1 MiB, most of it already used by the time a
+        // report is saved. Without its own stack the save overflows this one, which
+        // aborts the whole test process rather than failing an assertion.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("report.xlsx");
+        let target = path.clone();
+        std::thread::Builder::new()
+            .stack_size(256 * 1024)
+            .spawn(move || {
+                write_match_report(
+                    headers(&REQUIRED_COLUMNS),
+                    rows(vec![vec!["/a.stl", "/b.stl", "99.5"]]),
+                    &target,
+                    &ReportProgress::disabled(),
+                )
+                .unwrap();
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+        assert!(zip::ZipArchive::new(std::fs::File::open(&path).unwrap()).is_ok());
+    }
+
+    #[test]
+    fn a_failed_save_is_reported_as_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let result = write_match_report(
+            headers(&REQUIRED_COLUMNS),
+            rows(vec![vec!["/a.stl", "/b.stl", "99.5"]]),
+            &dir.path().join("no-such-folder").join("report.xlsx"),
+            &ReportProgress::disabled(),
+        );
+        assert!(
+            matches!(result, Err(XlsxReportError::Xlsx(XlsxError::IoError(_)))),
+            "{result:?}"
+        );
     }
 
     #[test]

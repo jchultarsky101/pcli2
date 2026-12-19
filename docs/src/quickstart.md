@@ -1,8 +1,6 @@
 # Quick Start Guide
 
-This guide will help you get started with PCLI2 quickly by walking through common tasks.
-
-Install PCLI2 first: see [Installation](installation.md).
+After [installing PCLI2](installation.md), sign in, select a tenant and list its folders. The remaining sections are independent examples. Replace sample paths with paths from your tenant.
 
 ## Table of Contents
 - [Authentication](#authentication)
@@ -46,24 +44,22 @@ This is the original approach using the API documentation interface:
 
 ### Logging In
 
-Once you have your credentials, you can authenticate with PCLI2:
+Run the following commands and enter your client ID and secret at the prompts.
+PCLI2 masks the secret as you type.
 
 ```bash
-# Login interactively (prompts for the client ID and secret, with
-# masked input so the secret never lands in your shell history)
 pcli2 auth login
-
-# Login without a prompt (scripts, CI): credentials from the environment
-PCLI2_CLIENT_ID=... PCLI2_CLIENT_SECRET=... pcli2 auth login
-
-# Verify authentication
 pcli2 auth get
 ```
 
+In CI, supply `PCLI2_CLIENT_ID` and `PCLI2_CLIENT_SECRET` through your secret
+manager and run `pcli2 auth login --no-input`. See [credential storage](security.md)
+before using a shared machine.
+
 ## Choosing a Tenant
 
-Most commands act on the active tenant. Pick it once; `--tenant` overrides it for
-a single command.
+Replace `demo` with a short name from the list. You can also pass a tenant UUID
+to `--name`.
 
 ```bash
 # List the tenants your credentials can reach
@@ -71,23 +67,19 @@ pcli2 tenant list
 
 # Make one active, by short name or by UUID
 pcli2 tenant use --name demo
-pcli2 tenant use --name 123e4567-e89b-12d3-a456-426614174000
 
 # Show the active tenant
 pcli2 tenant get
-
-# Clear it
-pcli2 tenant clear
 ```
+
+Use `--tenant` to override the selection for one command. Run `pcli2 tenant clear`
+when you want to remove the saved selection.
 
 ## Basic Navigation
 
 Learn to navigate your Physna tenant using PCLI2:
 
 ```bash
-# List available tenants
-pcli2 tenant list
-
 # List folders in the root directory (shows only direct children, not entire subtree)
 pcli2 folder list
 
@@ -154,6 +146,9 @@ pcli2 asset geometric-match --path /Home/Folder/ReferenceModel.stl --threshold 8
 
 # Find matches for all assets in a folder (parallel processing)
 pcli2 folder geometric-match --folder-path /Home/SearchFolder/ --threshold 90.0 --format csv --progress
+
+# Save the same search as an Excel workbook
+pcli2 folder geometric-match --folder-path /Home/SearchFolder/ --threshold 90 --format xlsx --output matches.xlsx
 ```
 
 The threshold parameter controls the similarity requirement, where higher values (closer to 100) require closer matches. The progress flag provides visual feedback during long-running operations.

@@ -9,6 +9,7 @@ build from source.
 - [Verifying the Installation](#verifying-the-installation)
 - [Updating](#updating)
 - [Building from Source](#building-from-source)
+- [Docker](#docker)
 - [Troubleshooting](#troubleshooting)
 
 ## Installers
@@ -110,6 +111,31 @@ cargo build --release
 ```
 
 PCLI2 is not published on crates.io, so `cargo install pcli2` does not work.
+
+## Docker
+
+From the repository root, run these commands in Bash or Zsh. The container
+mounts the current directory at `/data` and stores credentials separately in
+`~/.pcli2-docker`. Keep that directory private and writable by the container
+user (UID 1000). The alias lasts for the current shell session.
+
+```bash
+# Build the Docker image
+docker build -t pcli2 .
+
+# Keep the container's configuration and login in one host directory
+# (it is not your host's pcli2 configuration; the container has its own)
+mkdir -p ~/.pcli2-docker
+alias pcli2-docker='docker run --rm -it -v "$PWD:/data" -v "$HOME/.pcli2-docker:/config" -e PCLI2_CONFIG_DIR=/config pcli2'
+
+# Authenticate first; you are prompted for the client ID and secret
+pcli2-docker auth login
+
+pcli2-docker tenant list
+# Replace demo with your tenant short name
+pcli2-docker tenant use --name demo
+pcli2-docker folder list --format tree
+```
 
 ## Troubleshooting
 

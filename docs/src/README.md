@@ -12,6 +12,7 @@ built for scripts (JSON, CSV, Excel) as much as for people.
 
 **Guides**
 - [Geometric Matching](geometric-matching.md) - Finding similar assets, for one asset or a whole folder, and groups of duplicates
+- [Catalog Search](catalog-search.md) - Compare parts with a supplier catalog when enabled for your tenant
 - [Metadata Operations](metadata-operations.md) - Reading, writing and bulk-loading metadata
 - [Metadata Inference](metadata-inference.md) - Propagating metadata to geometrically similar assets
 - [Reports](reports.md) - Listing, downloading, explaining and starting the server-side reports

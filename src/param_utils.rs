@@ -84,7 +84,17 @@ pub async fn resolve_tenant_by_uuid(
     })
 }
 
-/// Helper function to get tenant from parameter or configuration with resolution
+/// Check current permissions before inferring a target, including for writes.
+/// A cached list may predate a new grant or a change of account.
+pub(crate) async fn enabled_tenants(
+    client: &mut PhysnaApiClient,
+) -> Result<Vec<crate::model::TenantSetting>, crate::physna_v3::ApiError> {
+    let mut tenants = crate::tenant_cache::TenantCache::get_all_tenants(client, true).await?;
+    tenants.retain(|tenant| tenant.user_enabled);
+    Ok(tenants)
+}
+
+/// Explicit and saved selections always take precedence over inference.
 pub async fn get_tenant(
     client: &mut PhysnaApiClient,
     sub_matches: &ArgMatches,
@@ -104,7 +114,11 @@ pub async fn get_tenant(
                 let tenant = resolve_tenant_by_uuid(client, &active_tenant_uuid).await?;
                 Ok(tenant)
             } else {
-                Err(CliError::MissingRequiredArgument("No tenant specified and no active tenant selected. Use 'pcli2 tenant use' to select a tenant, or specify a tenant with --tenant.".to_string()))
+                match enabled_tenants(client).await?.as_slice() {
+                    [only] => Ok(only.try_into()?),
+                    [] => Err(CliError::MissingRequiredArgument("No enabled tenants are available for this account. Check your credentials and tenant access.".into())),
+                    _ => Err(CliError::MissingRequiredArgument("No tenant specified and no active tenant selected. Use 'pcli2 tenant use' to select a tenant, or specify a tenant with --tenant.".to_string())),
+                }
             }
         }
     }

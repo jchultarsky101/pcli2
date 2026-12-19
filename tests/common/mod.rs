@@ -35,6 +35,16 @@ fn long_lived_token() -> String {
 
 impl MockCli {
     pub fn new() -> Self {
+        Self::with_tenant_settings(serde_json::json!([{
+            "tenantId": TENANT,
+            "tenantRole": "author",
+            "userEnabled": true,
+            "tenantDisplayName": "Mock Tenant",
+            "tenantShortName": "mock"
+        }]))
+    }
+
+    pub fn with_tenant_settings(settings: serde_json::Value) -> Self {
         let mut server = Server::new();
         let tenant = Uuid::parse_str(TENANT).unwrap();
         let dir = tempfile::tempdir().unwrap();
@@ -64,13 +74,7 @@ impl MockCli {
                 serde_json::json!({
                     "user": {
                         "displayName": "Test User",
-                        "settings": [{
-                            "tenantId": TENANT,
-                            "tenantRole": "author",
-                            "userEnabled": true,
-                            "tenantDisplayName": "Mock Tenant",
-                            "tenantShortName": "mock"
-                        }]
+                        "settings": settings
                     }
                 })
                 .to_string(),
@@ -93,6 +97,8 @@ impl MockCli {
             .env("PCLI2_CACHE_DIR", self.dir.path().join("cache"))
             .env("PCLI2_NO_UPDATE_CHECK", "1")
             .env("PCLI2_MAX_RETRIES", "0")
+            .env_remove("PCLI2_TENANT")
+            .env_remove("PCLI2_ENV")
             .env_remove("PCLI2_FORMAT")
             .env_remove("PCLI2_ERROR_FORMAT")
             .env_remove("RUST_LOG")

@@ -394,7 +394,7 @@ Manage tenant-level operations.
 ```
 pcli2 tenant list           # List all tenants
 pcli2 tenant get            # Get the active tenant (alias: current)
-pcli2 tenant use            # Set the active tenant
+pcli2 tenant use            # Save the sole enabled tenant or choose from a list
 pcli2 tenant clear          # Clear the active tenant
 pcli2 tenant state          # Get asset state counts for the current tenant
 pcli2 tenant failures       # List recent failures (assets, reports, part-finder reports), newest first
@@ -488,7 +488,7 @@ CSV columns: `ASSET_PATH,ASSET_STATE,STATUS,KIND,SUMMARY,TRACE_ID,OCCURRED_AT,AS
 
 ### Report Commands
 
-Reports (duplication, simplification, custom) are jobs that run on the server and then hold data you can download. See the [Reports](docs/src/reports.md) chapter for details.
+Reports (duplication, simplification, custom) are jobs that run on the server and then hold data you can download. See the [Reports](reports.md) chapter for details.
 
 ```
 pcli2 report list      # List the tenant's reports, newest first (--type, --status, --limit)
@@ -510,7 +510,7 @@ pcli2 report diagnose --id <ID>
 
 ### Catalog Commands
 
-Match an asset from your tenant against a catalog, such as a supplier catalog. Physna enables catalogs per customer; `--in` accepts only the catalogs `catalog list` shows. See the [Catalog Search](docs/src/catalog-search.md) chapter for details.
+Match an asset from your tenant against a catalog, such as a supplier catalog. Physna enables catalogs per customer; `--in` accepts only the catalogs `catalog list` shows. See the [Catalog Search](catalog-search.md) chapter for details.
 
 ```
 pcli2 catalog list             # The catalogs you can search

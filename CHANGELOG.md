@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Excel reports are saved on a thread with its own 8 MiB stack. Saving could overflow the 1 MiB main thread on Windows once zip was updated to 9.7.
 
 ### Changed
+- Commands automatically use the only enabled tenant when no override or saved selection exists. `tenant use` saves that tenant without prompting. Named environments still require explicit selection.
 - **Dependencies** - clap 4.6.10, clap_complete 4.6.12, clap_mangen 0.3.4, bytes 1.12.2, inquire 0.9.5, zip 9.7.3 and rand 0.10.4.
 
 ## [2.9.1] - 2026-12-17

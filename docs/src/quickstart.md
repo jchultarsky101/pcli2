@@ -1,8 +1,6 @@
 # Quick Start Guide
 
-This guide will help you get started with PCLI2 quickly by walking through common tasks.
-
-Install PCLI2 first: see [Installation](installation.md).
+After [installing PCLI2](installation.md), sign in, select a tenant and list its folders. The remaining sections are independent examples. Replace sample paths with paths from your tenant.
 
 ## Table of Contents
 - [Authentication](#authentication)
@@ -17,6 +15,11 @@ Install PCLI2 first: see [Installation](installation.md).
 - [Getting Help](#getting-help)
 
 ## Authentication
+
+For the default Physna service, go straight to the credentials below. If your
+organization uses a [named environment](#multi-environment-configuration),
+select it with `pcli2 env use --name staging` before login, replacing `staging`
+with the configured name.
 
 Before using most PCLI2 commands, you need to authenticate with your Physna tenant. First, you'll need to obtain your API credentials.
 
@@ -46,48 +49,45 @@ This is the original approach using the API documentation interface:
 
 ### Logging In
 
-Once you have your credentials, you can authenticate with PCLI2:
+Run the following commands and enter your client ID and secret at the prompts.
+PCLI2 masks the secret as you type.
 
 ```bash
-# Login interactively (prompts for the client ID and secret, with
-# masked input so the secret never lands in your shell history)
 pcli2 auth login
-
-# Login without a prompt (scripts, CI): credentials from the environment
-PCLI2_CLIENT_ID=... PCLI2_CLIENT_SECRET=... pcli2 auth login
-
-# Verify authentication
 pcli2 auth get
 ```
 
+In CI, supply `PCLI2_CLIENT_ID` and `PCLI2_CLIENT_SECRET` through your secret
+manager and run `pcli2 auth login --no-input`. See [credential storage](security.md)
+before using a shared machine.
+
 ## Choosing a Tenant
 
-Most commands act on the active tenant. Pick it once; `--tenant` overrides it for
-a single command.
+If your account has **one enabled tenant**, run `pcli2 tenant get` to see it
+and continue to [Basic Navigation](#basic-navigation). PCLI2 checks current
+access when it needs to choose a tenant. Automatic selection leaves your
+configuration unchanged.
+
+If you have **multiple enabled tenants**, run `pcli2 tenant list` and replace
+`demo` below with a short name or UUID. You can also run `pcli2 tenant use`
+without a name to choose from a menu. With one enabled tenant, that command
+saves it without prompting.
 
 ```bash
-# List the tenants your credentials can reach
-pcli2 tenant list
-
-# Make one active, by short name or by UUID
 pcli2 tenant use --name demo
-pcli2 tenant use --name 123e4567-e89b-12d3-a456-426614174000
-
-# Show the active tenant
 pcli2 tenant get
-
-# Clear it
-pcli2 tenant clear
 ```
+
+For tenant-scoped commands, `--tenant` or `PCLI2_TENANT` takes precedence over
+a saved selection. PCLI2 only selects automatically when neither is set.
+If an old selection is no longer valid, run `pcli2 tenant clear` to remove it.
+If no tenants are enabled, check your account access with your administrator.
 
 ## Basic Navigation
 
 Learn to navigate your Physna tenant using PCLI2:
 
 ```bash
-# List available tenants
-pcli2 tenant list
-
 # List folders in the root directory (shows only direct children, not entire subtree)
 pcli2 folder list
 
@@ -154,6 +154,9 @@ pcli2 asset geometric-match --path /Home/Folder/ReferenceModel.stl --threshold 8
 
 # Find matches for all assets in a folder (parallel processing)
 pcli2 folder geometric-match --folder-path /Home/SearchFolder/ --threshold 90.0 --format csv --progress
+
+# Save the same search as an Excel workbook
+pcli2 folder geometric-match --folder-path /Home/SearchFolder/ --threshold 90 --format xlsx --output matches.xlsx
 ```
 
 The threshold parameter controls the similarity requirement, where higher values (closer to 100) require closer matches. The progress flag provides visual feedback during long-running operations.
@@ -229,44 +232,34 @@ pcli2 config export --output my-config.yaml
 
 ## Multi-Environment Configuration
 
-PCLI2 supports multiple environment configurations, allowing you to easily switch between different Physna instances (e.g., development, staging, production):
+An environment sets the API, web and authentication URLs. A tenant determines
+which assets and folders you work with. If no named environment is active,
+PCLI2 uses the configured top-level URLs or the built-in defaults.
+
+Adding a profile does not activate it, even if it is the only one. Use the URLs
+provided by your administrator in place of the example URLs below.
 
 ```bash
-# Add a new environment configuration
-pcli2 env add --name "development" \
-  --api-url "https://dev-api.physna.com/v3" \
-  --ui-url "https://dev.physna.com" \
-  --auth-url "https://dev-auth.physna.com/oauth2/token"
-
-# Add a production environment
-pcli2 env add --name "production" \
-  --api-url "https://app-api.physna.com/v3" \
-  --ui-url "https://app.physna.com" \
-  --auth-url "https://physna-app.auth.us-east-2.amazoncognito.com/oauth2/token"
-
-# List all environments
-pcli2 env list
-
-# Switch to an environment (with interactive selection)
-pcli2 env use
-
-# Or switch to an environment by name
-pcli2 env use --name development
-
-# Get details of the active environment
-pcli2 env get
-
-# Get details of a specific environment
-pcli2 env get --name production
-
-# Reset all environment configurations
-pcli2 env reset
+pcli2 env add --name staging --api-url https://api.example.com/v3 --ui-url https://app.example.com --auth-url https://auth.example.com/oauth2/token
 ```
 
-Each environment can have its own:
-- API base URL (for API calls)
-- UI base URL (for comparison viewer links)
-- Authentication URL (for OAuth2 token requests)
+For an existing profile, skip `env add` and replace `staging` with a name from the list.
+
+```bash
+pcli2 env list
+pcli2 env use --name staging
+pcli2 env get
+pcli2 tenant get
+```
+
+Switching with `env use` restores the tenant last selected in that environment.
+If it has none, PCLI2 uses the only enabled tenant or asks you to [choose a tenant](#choosing-a-tenant) when several are available.
+For a single command, pass both `--env` and `--tenant` to specify the target
+without changing either saved selection.
+
+```bash
+pcli2 folder list --env staging --tenant demo
+```
 
 ## Next Steps
 

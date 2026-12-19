@@ -63,24 +63,25 @@ before using a shared machine.
 
 ## Choosing a Tenant
 
-Signing in and listing tenants do not select a tenant, even when the list
-contains one entry. Run `pcli2 tenant use` to choose interactively, or use the
-named form below. Replace `demo` with a short name from the list. You can also pass a tenant UUID
-to `--name`.
+If your account has **one enabled tenant**, run `pcli2 tenant get` to see it
+and continue to [Basic Navigation](#basic-navigation). PCLI2 checks current
+access when it needs to choose a tenant. Automatic selection leaves your
+configuration unchanged.
+
+If you have **multiple enabled tenants**, run `pcli2 tenant list` and replace
+`demo` below with a short name or UUID. You can also run `pcli2 tenant use`
+without a name to choose from a menu. With one enabled tenant, that command
+saves it without prompting.
 
 ```bash
-# List the tenants your credentials can reach
-pcli2 tenant list
-
-# Make one active, by short name or by UUID
 pcli2 tenant use --name demo
-
-# Show the active tenant
 pcli2 tenant get
 ```
 
-Use `--tenant` to override the selection for one command. Run `pcli2 tenant clear`
-when you want to remove the saved selection.
+For tenant-scoped commands, `--tenant` or `PCLI2_TENANT` takes precedence over
+a saved selection. PCLI2 only selects automatically when neither is set.
+If an old selection is no longer valid, run `pcli2 tenant clear` to remove it.
+If no tenants are enabled, check your account access with your administrator.
 
 ## Basic Navigation
 
@@ -252,7 +253,7 @@ pcli2 tenant get
 ```
 
 Switching with `env use` restores the tenant last selected in that environment.
-If it has none, sign in as needed and [choose a tenant](#choosing-a-tenant).
+If it has none, PCLI2 uses the only enabled tenant or asks you to [choose a tenant](#choosing-a-tenant) when several are available.
 For a single command, pass both `--env` and `--tenant` to specify the target
 without changing either saved selection.
 

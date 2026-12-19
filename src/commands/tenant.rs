@@ -131,7 +131,7 @@ pub fn tenant_command() -> Command {
             Command::new(COMMAND_USE)
                 .about("Set the active tenant")
                 .after_help(crate::commands::examples(&[
-                    ("Pick from a list", "pcli2 tenant use"),
+                    ("Save the only enabled tenant or pick from a list", "pcli2 tenant use"),
                     ("By short name, in a script", "pcli2 tenant use --name acme"),
                 ]))
                 .visible_alias("select")

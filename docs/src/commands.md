@@ -394,7 +394,7 @@ Manage tenant-level operations.
 ```
 pcli2 tenant list           # List all tenants
 pcli2 tenant get            # Get the active tenant (alias: current)
-pcli2 tenant use            # Set the active tenant
+pcli2 tenant use            # Save the sole enabled tenant or choose from a list
 pcli2 tenant clear          # Clear the active tenant
 pcli2 tenant state          # Get asset state counts for the current tenant
 pcli2 tenant failures       # List recent failures (assets, reports, part-finder reports), newest first

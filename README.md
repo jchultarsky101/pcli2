@@ -47,12 +47,19 @@ pcli2 auth login
 pcli2 tenant list
 ```
 
-**Select a tenant even if only one appears.** Replace `demo` with its short name.
-PCLI2 remembers your
-selection for future commands. Use `--tenant` to override it for a single command.
+**One enabled tenant?** PCLI2 selects it automatically. Skip to the folder list.
+
+**Multiple tenants?** Save a default using a short name from the list, or pass
+`--tenant` to a single command.
 
 ```sh
 pcli2 tenant use --name demo
+```
+
+Check which tenant PCLI2 will use and explore its folders.
+
+```sh
+pcli2 tenant get
 pcli2 folder list --format tree
 ```
 

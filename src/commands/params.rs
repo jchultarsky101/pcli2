@@ -483,7 +483,7 @@ pub fn tenant_parameter() -> Arg {
         .required(false)
         // For this run only; `tenant use` changes the saved default.
         .env("PCLI2_TENANT")
-        .help("Tenant ID or short name, for this command only (default: the active tenant)")
+        .help("Tenant ID or short name, for this command only (default: the saved tenant or the only enabled tenant)")
 }
 
 /// Create folder identifier group: it must be either --folder-uuid or --folder-path

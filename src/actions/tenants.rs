@@ -145,9 +145,11 @@ pub async fn set_active_tenant(sub_matches: &ArgMatches) -> Result<(), CliAction
     let mut api = PhysnaApiClient::try_default()?;
 
     // Get tenants from cache or API depending on refresh flag
-    let tenants = crate::tenant_cache::TenantCache::get_all_tenants(&mut api, refresh)
-        .await
-        .map_err(CliActionError::ApiError)?;
+    let tenants = if name.is_none() {
+        crate::param_utils::enabled_tenants(&mut api).await?
+    } else {
+        crate::tenant_cache::TenantCache::get_all_tenants(&mut api, refresh).await?
+    };
 
     // If no name was provided, show interactive selection
     let selected_tenant = if let Some(name) = name {
@@ -166,6 +168,8 @@ pub async fn set_active_tenant(sub_matches: &ArgMatches) -> Result<(), CliAction
                 .find(|t| crate::param_utils::tenant_matches(t, name)),
             None => None,
         }
+    } else if let [only] = tenants.as_slice() {
+        Some(only.clone())
     } else {
         // Interactive selection using TUI
         if tenants.is_empty() {
@@ -292,7 +296,20 @@ pub async fn print_active_tenant_name_with_format(
             }
         }
     } else {
-        // Create a minimal tenant for formatting when no active tenant is set
+        // Keep the offline "no active tenant" response before login.
+        match PhysnaApiClient::try_default() {
+            Ok(mut api) => {
+                if let [only] = crate::param_utils::enabled_tenants(&mut api)
+                    .await?
+                    .as_slice()
+                {
+                    crate::format::print_output(&Tenant::try_from(only)?.format(&format)?);
+                    return Ok(());
+                }
+            }
+            Err(crate::physna_v3::ApiError::InvalidToken) => {}
+            Err(error) => return Err(error.into()),
+        }
         let tenant = Tenant {
             uuid: uuid::Uuid::nil(), // Use nil UUID for no tenant
             name: "No active tenant".to_string(),

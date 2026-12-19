@@ -1,0 +1,66 @@
+name: Homebrew
+
+on:
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
+    secrets:
+      HOMEBREW_TAP_TOKEN:
+        required: true
+  pull_request:
+    paths:
+      - .github/scripts/homebrew.py
+      - .github/workflows/publish-homebrew.yml
+      - .github/workflows/release.yml
+      - dist-workspace.toml
+
+permissions:
+  contents: read
+
+jobs:
+  formula:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # Exercise the same transformation on a known cargo-dist release in PRs.
+      - name: Fetch regression fixture
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v3.0.0 --pattern pcli2.rb --dir generated
+      - uses: actions/download-artifact@v8
+        if: github.event_name == 'push'
+        with:
+          name: artifacts-build-global
+          path: generated
+      - name: Prepare and verify the formula
+        run: |
+          tap="$(brew --repository local/pcli2)"
+          mkdir -p "$tap/Formula"
+          git init -q "$tap"
+          formula="$tap/Formula/pcli2.rb"
+          cp generated/pcli2.rb "$formula"
+          python3 .github/scripts/homebrew.py "$formula"
+          brew style "$formula"
+          brew install local/pcli2/pcli2
+          brew test local/pcli2/pcli2
+          echo "FORMULA=$formula" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v6
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        with:
+          repository: jchultarsky101/homebrew-pcli2
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+      - name: Publish verified formula
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        working-directory: tap
+        run: |
+          cp "$FORMULA" Formula/pcli2.rb
+          git add Formula/pcli2.rb
+          git diff --cached --quiet && exit 0
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "pcli2 $GITHUB_REF_NAME"
+          git push

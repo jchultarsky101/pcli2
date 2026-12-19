@@ -286,6 +286,19 @@ pub async fn run(sub_matches: &clap::ArgMatches) -> Result<(), CliError> {
                                 tenants.len()
                             ),
                         ));
+                        if active_tenant.is_none() {
+                            let mut enabled = tenants.iter().filter(|t| t.user_enabled);
+                            if let (Some(only), None) = (enabled.next(), enabled.next()) {
+                                if let Some(entry) = checks.iter_mut().find(|c| c.name == "tenant")
+                                {
+                                    *entry = check(
+                                        "tenant",
+                                        Status::Ok,
+                                        format!("{} (automatic)", only.tenant_uuid),
+                                    );
+                                }
+                            }
+                        }
                         // Failure diagnostics are a property of the deployment; the
                         // tenant only scopes the request, so any tenant will do.
                         let tenant =

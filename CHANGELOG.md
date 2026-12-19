@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-19
+
+### Upgrading from 2.x
+- Check the spelling and capitalization of remote paths in scripts. Paths now require exact case, and only `/Home` aliases the root. Ambiguous paths fail with an error.
+- Start new checkpoint files after upgrading. Existing checkpoints are incompatible with UUID-based matching.
+- Use `--recursive` to include subfolders in exclusive matching.
+
+### Fixed
+- Excel and CSV geometric match reports preserve original metadata names when uppercasing would give two fields the same header.
+- Excel reports are saved on a thread with its own 8 MiB stack. Saving could overflow the 1 MiB main thread on Windows once zip was updated to 9.7.
+
+### Changed
+- Folder matching, dependency lists, report creation and missing-metadata filters accept folder UUIDs. Exclusive matching uses the scanned asset UUIDs.
+- Metadata inference accepts a reference asset UUID. Exclusive inference verifies folder membership by asset UUID before writing.
+- Commands automatically use the only enabled tenant when no override or saved selection exists. `tenant use` saves that tenant without prompting. Named environments still require explicit selection.
+- **Dependencies** - clap 4.6.10, clap_complete 4.6.12, clap_mangen 0.3.4, bytes 1.12.2, inquire 0.9.5, zip 9.7.3 and rand 0.10.4.
+
 ## [2.9.1] - 2026-12-17
 
 ### Fixed
@@ -1404,7 +1421,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Configuration management
 - Context management for multi-tenant support
 
-[Unreleased]: https://github.com/physna/pcli2/compare/v0.2.20...HEAD
+[Unreleased]: https://github.com/jchultarsky101/pcli2/compare/v3.0.0...develop
+[3.0.0]: https://github.com/jchultarsky101/pcli2/compare/v2.9.1...v3.0.0
 [0.2.20]: https://github.com/physna/pcli2/compare/v0.2.19...v0.2.20
 [0.2.19]: https://github.com/physna/pcli2/compare/v0.2.18...v0.2.19
 [0.2.18]: https://github.com/physna/pcli2/compare/v0.2.17...v0.2.18

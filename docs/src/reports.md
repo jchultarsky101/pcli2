@@ -118,6 +118,8 @@ Options:
 | Flag | Meaning |
 |------|---------|
 | `--folder-path P` | A folder to search, subfolders included (repeatable). `/` means the root's own assets (see `--include-home`). |
+| `--folder-uuid ID` | Search by UUID instead of path (repeatable). |
+| `--exclude-folder-uuid ID` | Exclude a subtree by UUID instead of path (repeatable). |
 | `--exclude-folder-path P` | A subfolder of a searched folder to leave out, with its own subfolders (repeatable). |
 | `--extension E` | Only assets with this file extension, e.g. `stl` (repeatable). |
 | `--min-threshold N` / `--max-threshold N` | Similarity range, 0 to 100 (default 80 to 100). |

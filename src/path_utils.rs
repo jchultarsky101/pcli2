@@ -14,7 +14,9 @@ use crate::folder_hierarchy::FolderHierarchy;
 /// # Returns
 /// A vector of suggested paths, sorted by similarity (most similar first)
 pub fn find_similar_paths(hierarchy: &FolderHierarchy, target_path: &str) -> Vec<String> {
-    let target_normalized = target_path.to_lowercase();
+    let target_normalized = crate::model::normalize_path(target_path)
+        .trim_start_matches('/')
+        .to_lowercase();
     let mut suggestions: Vec<(String, usize)> = Vec::new();
 
     for folder_node in hierarchy.nodes.values() {

@@ -191,7 +191,9 @@ pub fn metadata_command() -> Command {
             Command::new("inference")
                 .arg(crate::commands::params::dry_run_parameter())
                 .about("Apply metadata from a reference asset to geometrically similar assets")
-                .arg(path_parameter().required(true))
+                .arg(path_parameter())
+                .arg(uuid_parameter())
+                .group(crate::commands::params::asset_identifier_group())
                 .arg(
                     Arg::new("inference_name")
                         .long("name")

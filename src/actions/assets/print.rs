@@ -216,21 +216,9 @@ pub async fn print_folder_dependencies(sub_matches: &ArgMatches) -> Result<(), C
     let mut ctx = crate::context::ExecutionContext::from_args(sub_matches).await?;
     let format = get_format_parameter_value(sub_matches).await;
 
-    // Get folder paths from the command line arguments
-    let folder_paths: Vec<String> = crate::actions::utils::split_list_values(
-        sub_matches
-            .get_many::<String>(crate::commands::params::PARAMETER_FOLDER_PATH)
-            .unwrap_or_default()
-            .map(|s| s.to_string())
-            .collect::<Vec<String>>(),
-    );
-
-    if folder_paths.is_empty() {
-        return Err(CliError::MissingRequiredArgument(
-            "At least one folder path must be provided".to_string(),
-        ));
-    }
-
+    let tenant = ctx.tenant().clone();
+    let folders =
+        crate::actions::folders::selected_folders(ctx.api(), &tenant, sub_matches).await?;
     let tenant_uuid = *ctx.tenant_uuid();
 
     // Check if progress should be displayed
@@ -241,7 +229,7 @@ pub async fn print_folder_dependencies(sub_matches: &ArgMatches) -> Result<(), C
         let mp = indicatif::MultiProgress::new();
 
         // Add an overall progress bar
-        let overall_pb = mp.add(indicatif::ProgressBar::new(folder_paths.len() as u64));
+        let overall_pb = mp.add(indicatif::ProgressBar::new(folders.len() as u64));
         overall_pb.set_style(
             indicatif::ProgressStyle::default_bar()
                 .template("{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {pos}/{len} ({eta}) - Processing folders")
@@ -257,7 +245,8 @@ pub async fn print_folder_dependencies(sub_matches: &ArgMatches) -> Result<(), C
     let mut all_dependencies = Vec::new();
     let mut all_assembly_trees = Vec::new();
 
-    for folder_path in folder_paths.iter() {
+    for folder in &folders {
+        let folder_path = &folder.label;
         // Update overall progress if enabled
         if let Some((_, ref overall_pb)) = multi_progress {
             overall_pb.set_message(format!("Processing folder: {}", folder_path));
@@ -266,7 +255,7 @@ pub async fn print_folder_dependencies(sub_matches: &ArgMatches) -> Result<(), C
         // List all assets in the folder
         let assets_response = ctx
             .api()
-            .list_assets_by_parent_folder_path(&tenant_uuid, folder_path)
+            .list_assets_by_parent_folder_uuid(&tenant_uuid, folder.id.as_ref())
             .await?;
 
         // Count total assemblies in this folder for progress tracking. The
@@ -358,7 +347,7 @@ pub async fn print_folder_dependencies(sub_matches: &ArgMatches) -> Result<(), C
 
     // Finish overall progress bar if enabled
     if let Some((_, ref overall_pb)) = multi_progress {
-        overall_pb.finish_with_message(format!("Processed {} folders", folder_paths.len()));
+        overall_pb.finish_with_message(format!("Processed {} folders", folders.len()));
     }
 
     // Output the results based on the requested format

@@ -317,3 +317,135 @@ fn env_use_brings_back_the_tenant_last_used_in_that_environment() {
     );
     assert!(saved.get("active_tenant_uuid").is_none(), "{saved}");
 }
+
+const OTHER: &str = "33333333-3333-3333-3333-333333333333";
+
+fn unselected(settings: serde_json::Value) -> MockCli {
+    let cli = MockCli::with_tenant_settings(settings);
+    let path = cli.dir.path().join("config.yml");
+    let config = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(
+        path,
+        config.replace(&format!("    active_tenant_uuid: {TENANT}\n"), ""),
+    )
+    .unwrap();
+    cli
+}
+
+fn membership(id: &str, enabled: bool) -> serde_json::Value {
+    serde_json::json!({"tenantId":id,"tenantRole":"author","userEnabled":enabled,
+        "tenantShortName":if id==TENANT {"mock"} else {"other"}, "tenantDisplayName":"Test"})
+}
+
+#[test]
+fn sole_enabled_tenant_is_used_without_changing_config() {
+    let mut cli = unselected(serde_json::json!([
+        membership(OTHER, false),
+        membership(TENANT, true)
+    ]));
+    let path = cli.dir.path().join("config.yml");
+    let before = std::fs::read(&path).unwrap();
+    let folders = cli.folders(&[]);
+    let output = cli
+        .cmd()
+        .args(["--no-input", "folder", "list"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    folders.assert();
+    let get = cli.cmd().args(["tenant", "get"]).output().unwrap();
+    assert!(get.status.success(), "{get:?}");
+    assert!(
+        String::from_utf8_lossy(&get.stdout).contains(TENANT),
+        "{get:?}"
+    );
+    assert_eq!(std::fs::read(path).unwrap(), before);
+}
+
+#[test]
+fn tenant_use_saves_the_only_choice_without_prompting_but_env_use_still_prompts() {
+    let cli = unselected(serde_json::json!([membership(TENANT, true)]));
+    let env = cli
+        .cmd()
+        .args(["--no-input", "env", "use"])
+        .output()
+        .unwrap();
+    assert_eq!(env.status.code(), Some(64), "{env:?}");
+    let output = cli
+        .cmd()
+        .args(["--no-input", "tenant", "use"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(std::fs::read_to_string(cli.dir.path().join("config.yml"))
+        .unwrap()
+        .contains(TENANT));
+}
+
+#[test]
+fn no_enabled_tenant_or_multiple_choices_never_infer_a_target() {
+    for (settings, message) in [
+        (serde_json::json!([]), "No enabled tenants"),
+        (
+            serde_json::json!([membership(TENANT, false)]),
+            "No enabled tenants",
+        ),
+        (
+            serde_json::json!([membership(TENANT, true), membership(OTHER, true)]),
+            "tenant use",
+        ),
+    ] {
+        let cli = unselected(settings);
+        let output = cli
+            .cmd()
+            .args(["--no-input", "folder", "list"])
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(64), "{output:?}");
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains(message),
+            "{output:?}"
+        );
+    }
+}
+
+#[test]
+fn invalid_explicit_or_saved_tenant_never_falls_back_to_the_only_choice() {
+    let settings = serde_json::json!([membership(OTHER, true)]);
+    let cli = unselected(settings.clone());
+    let explicit = cli
+        .cmd()
+        .args(["folder", "list", "--tenant", "missing"])
+        .output()
+        .unwrap();
+    assert_eq!(explicit.status.code(), Some(67), "{explicit:?}");
+    let saved = MockCli::with_tenant_settings(settings)
+        .cmd()
+        .args(["folder", "list"])
+        .output()
+        .unwrap();
+    assert_eq!(saved.status.code(), Some(67), "{saved:?}");
+}
+
+#[test]
+fn multiple_enabled_tenants_require_a_choice_even_with_no_input() {
+    let mut cli = unselected(serde_json::json!([
+        membership(TENANT, true),
+        membership(OTHER, true)
+    ]));
+    let result = cli
+        .cmd()
+        .args(["--no-input", "tenant", "use"])
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(64), "{result:?}");
+    let folders = cli.folders(&[]);
+    let result = cli
+        .cmd()
+        .env("PCLI2_TENANT", "mock")
+        .args(["folder", "list"])
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{result:?}");
+    folders.assert();
+}

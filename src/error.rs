@@ -41,7 +41,7 @@ pub enum CliError {
     #[error("Tenant '{identifier}' not found")]
     TenantNotFound { identifier: String },
     /// Error when a folder cannot be found by path or ID
-    #[error("Folder '{0}' not found. Please verify the folder path exists in your tenant.{1}")]
+    #[error("Folder '{0}' not found. Physna paths are case-sensitive. Please verify the folder path exists in your tenant.{1}")]
     FolderNotFound(String, String),
 
     /// Error when a folder rename operation fails after successful path resolution

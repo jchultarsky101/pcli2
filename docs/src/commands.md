@@ -314,7 +314,11 @@ pcli2 folder visual-match     # Find visually similar assets for all assets in f
 pcli2 folder thumbnail        # Download thumbnails for all assets in a folder
 ```
 
-**Important Note**: Folder paths are **case-insensitive**. You can use any capitalization when specifying folder paths (e.g., `/Home/Models`, `/home/models`, `/HOME/MODELS` all refer to the same folder). This matches the behavior of Windows file systems and provides a more user-friendly experience.
+**Physna paths are case-sensitive on every platform.** Use the spelling shown by
+`pcli2 folder list --format tree`. For example, `/Home/Models` and `/Models`
+identify the same folder. `/models` is a different name. If identical names
+make a path ambiguous, pass `--folder-uuid` where available. Uploads require a
+unique destination path even when you supply a UUID.
 
 #### Folder Descriptions
 
@@ -394,7 +398,7 @@ Manage tenant-level operations.
 ```
 pcli2 tenant list           # List all tenants
 pcli2 tenant get            # Get the active tenant (alias: current)
-pcli2 tenant use            # Set the active tenant
+pcli2 tenant use            # Save the sole enabled tenant or choose from a list
 pcli2 tenant clear          # Clear the active tenant
 pcli2 tenant state          # Get asset state counts for the current tenant
 pcli2 tenant failures       # List recent failures (assets, reports, part-finder reports), newest first
@@ -404,7 +408,7 @@ pcli2 tenant metadata rename    # Rename a field (--name OLD --new-name NEW); va
 pcli2 tenant metadata delete    # Delete a field (--name NAME); --force also removes its values from every asset
 pcli2 tenant metadata assets    # List the assets that have a value for a field (--name NAME, --limit N)
 pcli2 tenant metadata coverage  # How many assets carry any metadata at all (counts and percentage)
-pcli2 tenant metadata missing   # List the assets with no metadata at all (--folder-path, --extension, --limit)
+pcli2 tenant metadata missing   # List the assets with no metadata at all (--folder-path or --folder-uuid, --extension, --limit)
 ```
 
 The `tenant metadata list` output (CSV) uses the same header as the classic `create-batch` input (`ASSET_PATH,NAME,VALUE,TYPE`) with `NAME` and `TYPE` filled from the registry and `ASSET_PATH`/`VALUE` blank, so it can be saved and turned into a batch-upload template:
@@ -488,7 +492,7 @@ CSV columns: `ASSET_PATH,ASSET_STATE,STATUS,KIND,SUMMARY,TRACE_ID,OCCURRED_AT,AS
 
 ### Report Commands
 
-Reports (duplication, simplification, custom) are jobs that run on the server and then hold data you can download. See the [Reports](docs/src/reports.md) chapter for details.
+Reports (duplication, simplification, custom) are jobs that run on the server and then hold data you can download. See the [Reports](reports.md) chapter for details.
 
 ```
 pcli2 report list      # List the tenant's reports, newest first (--type, --status, --limit)
@@ -510,7 +514,7 @@ pcli2 report diagnose --id <ID>
 
 ### Catalog Commands
 
-Match an asset from your tenant against a catalog, such as a supplier catalog. Physna enables catalogs per customer; `--in` accepts only the catalogs `catalog list` shows. See the [Catalog Search](docs/src/catalog-search.md) chapter for details.
+Match an asset from your tenant against a catalog, such as a supplier catalog. Physna enables catalogs per customer; `--in` accepts only the catalogs `catalog list` shows. See the [Catalog Search](catalog-search.md) chapter for details.
 
 ```
 pcli2 catalog list             # The catalogs you can search

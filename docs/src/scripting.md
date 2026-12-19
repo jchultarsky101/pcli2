@@ -140,8 +140,9 @@ pcli2 cache clear --yes
 A prompt that cannot be shown is refused rather than answered for you: when
 stdin is not a terminal, or `--no-input` (or `PCLI2_NO_INPUT=1`) is set, a
 command that would have to ask exits 64 and says which flag to pass instead.
-`tenant use` and `env use` without `--name` fail the same way instead of
-showing a menu nobody can answer. Set `PCLI2_NO_INPUT=1` in CI so a forgotten
+Without `--name`, `env use` requires a prompt even for one environment.
+`tenant use` saves a sole enabled tenant without prompting. With multiple
+tenants, pass `--name` in scripts. Set `PCLI2_NO_INPUT=1` in CI so a forgotten
 `--yes` fails fast rather than hanging on a prompt.
 
 For a non-interactive login, put the credentials in `PCLI2_CLIENT_ID` and

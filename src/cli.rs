@@ -138,6 +138,34 @@ fn prompt_for_credential(label: &str, secret: bool) -> Option<String> {
 }
 
 pub async fn execute_command(commands: clap::ArgMatches) -> Result<(), CliError> {
+    let mut leaf = &commands;
+    let mut verb = "";
+    while let Some((name, args)) = leaf.subcommand() {
+        verb = name;
+        leaf = args;
+    }
+    if matches!(
+        verb,
+        COMMAND_CREATE
+            | COMMAND_CREATE_BATCH
+            | COMMAND_DELETE
+            | COMMAND_UPLOAD
+            | COMMAND_MOVE
+            | COMMAND_REPROCESS
+            | COMMAND_RESOLVE_DEPENDENCY
+            | COMMAND_INFERENCE
+            | "rename"
+            | "set"
+            | "clear"
+            | "update"
+            | "replace"
+    ) {
+        return pcli2::folder_cache::FolderCache::with_fresh_tree(dispatch(commands)).await;
+    }
+    dispatch(commands).await
+}
+
+async fn dispatch(commands: clap::ArgMatches) -> Result<(), CliError> {
     trace!("Executing CLI command");
 
     match commands.subcommand() {
@@ -1057,8 +1085,7 @@ pub async fn execute_command(commands: clap::ArgMatches) -> Result<(), CliError>
                             if let Some(_active_tenant) = config.get_active_tenant_uuid() {
                                 messages.push(("Active tenant: configured".to_string(), true));
                             } else {
-                                messages.push(("No active tenant set".to_string(), false));
-                                validation_passed = false;
+                                messages.push(("No saved tenant. A sole enabled tenant is selected automatically.".to_string(), true));
                             }
 
                             // Check 5: API connectivity (optional)
@@ -1082,6 +1109,22 @@ pub async fn execute_command(commands: clap::ArgMatches) -> Result<(), CliError>
                                                 let tenants_result = api.list_tenants().await;
                                                 progress.finish_and_clear();
                                                 if let Ok(tenants) = tenants_result {
+                                                    if config.get_active_tenant_uuid().is_none() {
+                                                        let count = tenants
+                                                            .iter()
+                                                            .filter(|t| t.user_enabled)
+                                                            .count();
+                                                        if count != 1 {
+                                                            let hint = if count == 0 {
+                                                                "No enabled tenants. Check account access."
+                                                            } else {
+                                                                "Multiple enabled tenants. Run 'pcli2 tenant use'."
+                                                            };
+                                                            messages
+                                                                .push((hint.to_string(), false));
+                                                            validation_passed = false;
+                                                        }
+                                                    }
                                                     if tenants.is_empty() {
                                                         messages.push((
                                                             "API connectivity: OK (no tenants)"

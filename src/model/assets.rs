@@ -612,13 +612,21 @@ impl AssetList {
     /// # Returns
     /// * `Some(&Asset)` - If an asset with the specified name exists
     /// * `None` - If no asset with the specified name exists
-    pub fn find_by_name(&self, name: &String) -> Option<&Asset> {
-        let result = self.assets.iter().find(|(_, f)| f.name.eq(name));
+    pub fn find_by_name(&self, name: &str) -> Option<&Asset> {
+        self.unique_asset(name, name).ok().flatten()
+    }
 
-        match result {
-            Some((_key, folder)) => Some(folder),
-            None => None,
+    pub(crate) fn unique_asset(
+        &self,
+        name: &str,
+        path: &str,
+    ) -> Result<Option<&Asset>, crate::physna_v3::ApiError> {
+        let mut matches = self.assets.values().filter(|asset| asset.name == name);
+        let first = matches.next();
+        if matches.next().is_some() {
+            return Err(crate::physna_v3::ApiError::AmbiguousPath(path.to_owned()));
         }
+        Ok(first)
     }
 
     /// Get all assets as a vector

@@ -13,6 +13,22 @@ use crate::commands::params::{
 };
 use clap::Command;
 
+fn folder_selectors() -> [clap::Arg; 2] {
+    [
+        folder_path_parameter()
+            .required(false)
+            .num_args(1..)
+            .action(clap::ArgAction::Append)
+            .help("Case-sensitive folder paths, repeated or comma-separated"),
+        folder_uuid_parameter()
+            .required(false)
+            .num_args(1..)
+            .action(clap::ArgAction::Append)
+            .value_delimiter(',')
+            .help("Folder UUIDs, repeated or comma-separated"),
+    ]
+}
+
 /// Create the folder command with all its subcommands.
 pub fn folder_command() -> Command {
     Command::new(COMMAND_FOLDER)
@@ -216,15 +232,8 @@ pub fn folder_command() -> Command {
             Command::new(crate::commands::params::COMMAND_DEPENDENCIES)
                 .about("Get dependencies for all assembly assets in one or more folders")
                 .arg(tenant_parameter())
-                .arg(
-                    clap::Arg::new(crate::commands::params::PARAMETER_FOLDER_PATH)
-                        .short('p')
-                        .long(crate::commands::params::PARAMETER_FOLDER_PATH)
-                        .num_args(1..) // Accept one or more values
-                        .required(true)
-                        .help("Folder path(s) to process (can be provided multiple times or as comma-separated values)")
-                        .action(clap::ArgAction::Append), // Allow multiple --path flags
-                )
+                .args(folder_selectors())
+                .group(folder_identifier_group())
                 .arg(format_with_headers_parameter())
                 .arg(format_with_metadata_parameter())
                 .arg(format_pretty_parameter())
@@ -250,15 +259,8 @@ pub fn folder_command() -> Command {
                     "Rows are ordered by the unordered asset pair (reference UUID, then candidate UUID) in CSV and JSON output, and by MATCH_PERCENTAGE descending in Excel output. Two runs over unchanged data produce identical output.",
                 )
                 .arg(tenant_parameter())
-                .arg(
-                    clap::Arg::new(crate::commands::params::PARAMETER_FOLDER_PATH)
-                        .short('p')
-                        .long(crate::commands::params::PARAMETER_FOLDER_PATH)
-                        .num_args(1..) // Accept one or more values
-                        .required(true)
-                        .help("Folder path(s) to process (can be provided multiple times or as comma-separated values)")
-                        .action(clap::ArgAction::Append), // Allow multiple --path flags
-                )
+                .args(folder_selectors())
+                .group(folder_identifier_group())
                 .arg(crate::commands::params::recursive_parameter())
                 .arg(
                     crate::commands::params::threshold_parameter("Similarity threshold (0.00 to 100.00)"),
@@ -268,7 +270,7 @@ pub fn folder_command() -> Command {
                         .long("exclusive")
                         .action(clap::ArgAction::SetTrue)
                         .required(false)
-                        .help("Only show matches where both assets belong to the specified paths"),
+                        .help("Only show pairs of scanned assets (use --recursive to include subfolders)"),
                 )
                 .arg(
                     clap::Arg::new("groups")
@@ -303,15 +305,8 @@ pub fn folder_command() -> Command {
                     "Rows are ordered by the unordered asset pair (reference UUID, then candidate UUID). Two runs over unchanged data produce identical output.",
                 )
                 .arg(tenant_parameter())
-                .arg(
-                    clap::Arg::new(crate::commands::params::PARAMETER_FOLDER_PATH)
-                        .short('p')
-                        .long(crate::commands::params::PARAMETER_FOLDER_PATH)
-                        .num_args(1..) // Accept one or more values
-                        .required(true)
-                        .help("Folder path(s) to process (can be provided multiple times or as comma-separated values)")
-                        .action(clap::ArgAction::Append), // Allow multiple --path flags
-                )
+                .args(folder_selectors())
+                .group(folder_identifier_group())
                 .arg(crate::commands::params::recursive_parameter())
                 .arg(
                     crate::commands::params::threshold_parameter("Similarity threshold (0.00 to 100.00)"),
@@ -321,7 +316,7 @@ pub fn folder_command() -> Command {
                         .long("exclusive")
                         .action(clap::ArgAction::SetTrue)
                         .required(false)
-                        .help("Only show matches where both assets belong to the specified paths"),
+                        .help("Only show pairs of scanned assets (use --recursive to include subfolders)"),
                 )
                 .arg(format_with_headers_parameter())
                 .arg(format_with_metadata_parameter())
@@ -351,22 +346,15 @@ pub fn folder_command() -> Command {
                 .arg(
                     crate::commands::params::threshold_parameter("Size threshold (0.00 to 100.00): filters matches by geometric size relative to the reference asset; higher is stricter, 0 disables size filtering"),
                 )
-                .arg(
-                    clap::Arg::new(crate::commands::params::PARAMETER_FOLDER_PATH)
-                        .short('p')
-                        .long(crate::commands::params::PARAMETER_FOLDER_PATH)
-                        .num_args(1..) // Accept one or more values
-                        .required(true)
-                        .help("Folder path(s) to process (can be provided multiple times or as comma-separated values)")
-                        .action(clap::ArgAction::Append), // Allow multiple --path flags
-                )
+                .args(folder_selectors())
+                .group(folder_identifier_group())
                 .arg(crate::commands::params::recursive_parameter())
                 .arg(
                     clap::Arg::new("exclusive")
                         .long("exclusive")
                         .action(clap::ArgAction::SetTrue)
                         .required(false)
-                        .help("Only show matches where both assets belong to the specified paths"),
+                        .help("Only show pairs of scanned assets (use --recursive to include subfolders)"),
                 )
                 .arg(format_with_headers_parameter())
                 .arg(format_with_metadata_parameter())

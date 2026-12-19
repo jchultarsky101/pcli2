@@ -1,6 +1,6 @@
 [package]
 name = "pcli2"
-version = "2.9.1"
+version = "3.0.0"
 edition = "2021"
 rust-version = "1.88"
 authors = ["Julian Chultarsky <jchultarsky@physna.com>"]
@@ -63,6 +63,7 @@ predicates = "3.1.0"
 mockito = "1.6.1"
 tempfile = "3.10.1"
 criterion = { version = "0.8", features = ["html_reports"] }
+roxmltree = "0.21"
 
 [[bench]]
 name = "benchmarks"

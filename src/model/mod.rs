@@ -46,50 +46,59 @@ pub enum ModelError {
     },
 }
 
-/// Normalize a path with these rules:
-/// 1) Remove leading "/HOME" if present
-/// 2) Remove any trailing '/'
-/// 3) Collapse multiple consecutive '/' into a single '/'
-/// 4) Ensure the result starts with exactly one '/'
-///
-/// Examples:
-///   "/myroot/mysub/more/"         -> "/myroot/mysub/more"
-///   "myroot/mysub/more"           -> "/myroot/mysub/more"
-///   "/HOME/myroot/mysub/more/"    -> "/myroot/mysub/more"
-///   "/HOME"                       -> "/"
-///   "////"                        -> "/"
-///   "/myroot//mysub///more/"      -> "/myroot/mysub/more"
+/// Canonical spelling of a remote path. Only the exact UI root alias is special.
+/// Local filesystem paths never go through this function.
 pub fn normalize_path(path: impl AsRef<str>) -> String {
-    let mut s = path.as_ref().trim();
-
-    // Case-insensitive check for prefix "/HOME/"
-    if s.to_ascii_lowercase().starts_with("/home/") {
-        // SAFETY: only slice the original string, not the lowercase temp
-        s = &s[5..]; // remove `/HOME` (5 chars)
-    } else if s.eq_ignore_ascii_case("/home") {
-        return "/".into();
+    let mut parts = path
+        .as_ref()
+        .trim()
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .peekable();
+    if parts.peek() == Some(&"Home") {
+        parts.next();
     }
+    let mut normalized = String::new();
+    for part in parts {
+        normalized.push('/');
+        normalized.push_str(part);
+    }
+    if normalized.is_empty() {
+        normalized.push('/');
+    }
+    normalized
+}
 
-    // Remove trailing '/'
-    s = s.trim_end_matches('/');
+/// Remote paths have slash separators on all platforms. Never interpret dot
+/// components, drive letters or backslashes as local navigation.
+pub(crate) fn validate_remote_path(raw: &str) -> Result<(), String> {
+    let mut parts = raw.trim().split('/').filter(|part| !part.is_empty());
+    if parts.next() == Some("Home") && parts.next() == Some("Home") {
+        return Err("Repeated /Home aliases are ambiguous. Use the UUID instead.".into());
+    }
+    if raw.trim().is_empty() || raw.trim().split('/').any(|part| matches!(part, "." | "..")) {
+        return Err(
+            "Provide a nonempty Physna path without . or .. components. Use / for root.".into(),
+        );
+    }
+    Ok(())
+}
 
-    // Split by '/' and filter out empty parts to collapse multiple consecutive slashes
-    let parts: Vec<&str> = s.split('/').filter(|part| !part.is_empty()).collect();
-    let result = parts.join("/");
-
-    // Handle the case where the original path was just slashes (e.g. "/", "//", "///")
-    let without_leading = if !result.is_empty() {
-        result.as_str()
-    } else {
-        ""
-    };
-
-    // Ensure exactly one leading '/'
-    let mut out = String::with_capacity(without_leading.len() + 1);
-    out.push('/');
-    out.push_str(without_leading);
-
-    out
+pub(crate) fn split_remote_path(raw: &str) -> Option<(String, String)> {
+    validate_remote_path(raw).ok()?;
+    let path = normalize_path(raw);
+    let (parent, name) = path.rsplit_once('/')?;
+    if name.is_empty() {
+        return None;
+    }
+    Some((
+        if parent.is_empty() {
+            "/".into()
+        } else {
+            parent.to_owned()
+        },
+        name.to_owned(),
+    ))
 }
 
 /// True when `asset_path` refers to the folder itself or anything inside it.
@@ -103,7 +112,10 @@ pub fn path_is_within_folder(asset_path: impl AsRef<str>, folder_path: impl AsRe
     if folder == "/" {
         return true;
     }
-    asset == folder || asset.starts_with(&format!("{}/", folder))
+    asset == folder
+        || asset
+            .strip_prefix(&folder)
+            .is_some_and(|tail| tail.starts_with('/'))
 }
 
 #[cfg(test)]
@@ -115,6 +127,7 @@ mod tests {
         // Regression: `--exclusive` match filtering used a bare string prefix,
         // so a `/proj` filter leaked matches from sibling `/proj-archive`.
         assert!(path_is_within_folder("/proj/part.stl", "/proj"));
+        assert!(!path_is_within_folder("/Proj/part.stl", "/proj"));
         assert!(path_is_within_folder("/proj/sub/part.stl", "/proj"));
         assert!(path_is_within_folder("/proj", "/proj"));
         assert!(!path_is_within_folder("/proj-archive/part.stl", "/proj"));
@@ -126,14 +139,29 @@ mod tests {
     }
 
     #[test]
+    fn remote_components_are_portable() {
+        assert_eq!(
+            split_remote_path("/Home//Pièces/試作.STL"),
+            Some(("/Pièces".into(), "試作.STL".into()))
+        );
+        assert_eq!(
+            split_remote_path("Part.stl"),
+            Some(("/".into(), "Part.stl".into()))
+        );
+        assert_eq!(split_remote_path("/Home"), None);
+        assert_eq!(split_remote_path("Home/Home/file.stl"), None);
+        assert_eq!(split_remote_path("/A/../part.stl"), None);
+    }
+
+    #[test]
     fn test_normalize_path_basic_cases() {
         assert_eq!(normalize_path("/myroot/mysub/more/"), "/myroot/mysub/more");
         assert_eq!(normalize_path("myroot/mysub/more"), "/myroot/mysub/more");
         assert_eq!(
             normalize_path("/HOME/myroot/mysub/more/"),
-            "/myroot/mysub/more"
+            "/HOME/myroot/mysub/more"
         );
-        assert_eq!(normalize_path("/HOME"), "/");
+        assert_eq!(normalize_path("/HOME"), "/HOME");
         assert_eq!(normalize_path("////"), "/");
     }
 
@@ -154,18 +182,18 @@ mod tests {
 
     #[test]
     fn test_normalize_path_home_handling() {
-        assert_eq!(normalize_path("/HOME"), "/");
-        assert_eq!(normalize_path("/home"), "/");
-        assert_eq!(normalize_path("/HOME/"), "/");
-        assert_eq!(normalize_path("/home/"), "/");
-        assert_eq!(normalize_path("/HOME/test"), "/test");
-        assert_eq!(normalize_path("/home/test"), "/test");
-        assert_eq!(normalize_path("/HOME/test/"), "/test");
-        assert_eq!(normalize_path("/home/test/"), "/test");
+        assert_eq!(normalize_path("/HOME"), "/HOME");
+        assert_eq!(normalize_path("/home"), "/home");
+        assert_eq!(normalize_path("/HOME/"), "/HOME");
+        assert_eq!(normalize_path("/home/"), "/home");
+        assert_eq!(normalize_path("/HOME/test"), "/HOME/test");
+        assert_eq!(normalize_path("/home/test"), "/home/test");
+        assert_eq!(normalize_path("/HOME/test/"), "/HOME/test");
+        assert_eq!(normalize_path("/home/test/"), "/home/test");
 
-        // Ensure case insensitivity
-        assert_eq!(normalize_path("/HoMe"), "/");
-        assert_eq!(normalize_path("/hOmE/test"), "/test");
+        // Case variants are ordinary names.
+        assert_eq!(normalize_path("/HoMe"), "/HoMe");
+        assert_eq!(normalize_path("/hOmE/test"), "/hOmE/test");
     }
 
     #[test]

@@ -129,12 +129,7 @@ pub async fn create_asset(sub_matches: &ArgMatches) -> Result<(), CliError> {
         .ok_or_else(|| CliError::MissingRequiredArgument("Invalid file name".to_string()))?
         .to_string();
 
-    // Construct the full asset path by combining folder path with filename
-    let asset_path = if folder_path.is_empty() || folder_path == "/" {
-        file_name.clone()
-    } else {
-        format!("{}/{}", folder_path, file_name)
-    };
+    let asset_path = crate::actions::utils::asset_path_for(&folder_path, &file_name);
 
     debug!("Creating asset with path: {}", asset_path);
 
@@ -146,14 +141,12 @@ pub async fn create_asset(sub_matches: &ArgMatches) -> Result<(), CliError> {
     // absent: a network or session failure used to be read as "does not exist",
     // after which the plain upload hit a 409. Read-only, so a dry run may do it.
     let existing = if override_flag {
-        match api.get_asset_by_path(&tenant.uuid, &asset_path).await {
-            Ok(asset) => Some(asset),
-            Err(ApiError::PathNotFound(_))
-            | Err(ApiError::NotFoundError(_))
-            | Err(ApiError::FolderNotFound(_))
-            | Err(ApiError::InvalidAssetPath(_)) => None,
-            Err(e) => return Err(e.into()),
-        }
+        // Keep a UUID destination unambiguous even if two folders share a name.
+        let parent = (!folder_uuid.is_nil()).then_some(&folder_uuid);
+        api.list_assets_by_parent_folder_uuid(&tenant.uuid, parent)
+            .await?
+            .unique_asset(&file_name, &asset_path)?
+            .cloned()
     } else {
         None
     };
@@ -1228,7 +1221,8 @@ async fn asset_by_path_cached(
     asset_path: &str,
     listings: &mut std::collections::HashMap<String, Option<crate::model::AssetList>>,
 ) -> Result<crate::model::Asset, ApiError> {
-    let parent = PhysnaApiClient::get_parent_folder_path(asset_path)?;
+    let (parent, name) = crate::model::split_remote_path(asset_path)
+        .ok_or_else(|| ApiError::InvalidAssetPath(asset_path.to_owned()))?;
     if !listings.contains_key(&parent) {
         // A folder that does not exist is remembered as such (`None`). Each lookup
         // under it used to re-download the tenant's whole folder tree, so five
@@ -1246,10 +1240,8 @@ async fn asset_by_path_cached(
     let listing = listings[&parent]
         .as_ref()
         .ok_or_else(|| ApiError::FolderNotFound(parent.clone()))?;
-    let name = PhysnaApiClient::asset_name_from_path(asset_path)
-        .ok_or_else(|| ApiError::InvalidAssetPath(asset_path.to_string()))?;
     listing
-        .find_by_name(&name)
+        .unique_asset(&name, asset_path)?
         .cloned()
         .ok_or_else(|| ApiError::PathNotFound(asset_path.to_string()))
 }

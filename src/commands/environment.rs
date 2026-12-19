@@ -232,7 +232,7 @@ pub async fn execute_environment_command(
                     );
                 }
                 None => println!(
-                    "Switched to environment '{}'. Select a tenant with 'pcli2 tenant use' before running commands.",
+                    "Switched to environment '{}'. Select a tenant with 'pcli2 tenant use' if you have access to multiple tenants.",
                     selected_env_name
                 ),
             }

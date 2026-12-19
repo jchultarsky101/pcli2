@@ -47,7 +47,14 @@ pub async fn print_asset(sub_matches: &ArgMatches) -> Result<(), CliError> {
 
     // Several UUIDs: one batch request, printed as a list. Every id must be
     // found, or nothing is printed and the missing ones are named.
+    let details = sub_matches.get_flag("details");
     if asset_uuids.len() > 1 {
+        if details {
+            return Err(crate::physna_v3::ApiError::InvalidParameterError(
+                "--details requires a single asset".into(),
+            )
+            .into());
+        }
         if asset_path_param.is_some() {
             crate::error_utils::report_warning(
                 &"--path is ignored when several --uuid values are given",
@@ -75,21 +82,32 @@ pub async fn print_asset(sub_matches: &ArgMatches) -> Result<(), CliError> {
 
     // Resolve asset ID from either UUID parameter or path using the helper function
     let progress = crate::terminal::spinner("Fetching asset...");
-    let asset = crate::actions::utils::resolve_asset(
-        ctx.api(),
-        &tenant_uuid,
-        asset_uuids.first(),
-        asset_path_param,
-    )
-    .await;
+    let asset = if details {
+        let id = match asset_uuids.first() {
+            Some(id) => *id,
+            None => crate::actions::utils::resolve_asset(
+                ctx.api(),
+                &tenant_uuid,
+                None,
+                asset_path_param,
+            )
+            .await?
+            .uuid(),
+        };
+        ctx.api().fetch_asset(&tenant_uuid, &id, true).await?.into()
+    } else {
+        crate::actions::utils::resolve_asset(
+            ctx.api(),
+            &tenant_uuid,
+            asset_uuids.first(),
+            asset_path_param,
+        )
+        .await?
+    };
     progress.finish_and_clear();
-    let asset = asset?;
 
     // Format the asset considering the metadata flag
-    println!(
-        "{}",
-        asset.format_with_metadata_flag(format, with_metadata)?
-    );
+    crate::format::print_output(&asset.format_with_metadata_flag(format, with_metadata)?);
 
     Ok(())
 }
@@ -437,6 +455,8 @@ fn collect_dependencies_recursive(
             is_assembly: child.has_children(),
             metadata: std::collections::HashMap::new(), // Empty metadata
             parent_folder_id: None,
+            details: None,
+            part_twin_job_id: None,
             owner_id: None,
         };
 

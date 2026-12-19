@@ -94,6 +94,12 @@ pub fn set_columns(columns: Vec<String>) {
     CSV_SHAPE.lock().expect("not poisoned").columns = columns;
 }
 
+/// Compact wide listings only for tables without an explicit column selection.
+pub(crate) fn compact_table() -> bool {
+    let shape = CSV_SHAPE.lock().expect("not poisoned");
+    shape.table && shape.columns.is_empty()
+}
+
 /// Record a resolved format; CSV and table output always carry headers internally
 /// when they will be reshaped, since columns are selected by header name.
 fn note_csv_format(table: bool, options: &mut OutputFormatOptions) {

@@ -84,6 +84,22 @@ fn same_extension(existing_name: &str, new_name: &str) -> bool {
     ext(existing_name) == ext(new_name)
 }
 
+// Clap checks dependencies and conflicts before any network or filesystem work.
+fn collection_fields(args: &ArgMatches) -> Vec<(&'static str, String)> {
+    [
+        ("collection-id", "collectionId"),
+        ("collection-key", "collectionKey"),
+        ("collection-name", "collectionName"),
+        ("collection-tags", "collectionTags"),
+    ]
+    .into_iter()
+    .filter_map(|(flag, field)| {
+        args.get_one::<String>(flag)
+            .map(|value| (field, value.clone()))
+    })
+    .collect()
+}
+
 /// Create a single asset by uploading a file.
 ///
 /// This function handles the "asset create" command, uploading a file
@@ -318,7 +334,13 @@ pub async fn create_asset(sub_matches: &ArgMatches) -> Result<(), CliError> {
         }
         None => {
             upload_api
-                .create_asset(&tenant.uuid, file_path, &asset_path, &folder_uuid)
+                .upload_asset(
+                    &tenant.uuid,
+                    file_path,
+                    &asset_path,
+                    None,
+                    &collection_fields(sub_matches),
+                )
                 .await?
         }
     };
@@ -426,13 +448,13 @@ pub async fn create_asset_batch(sub_matches: &ArgMatches) -> Result<(), CliError
     crate::asset_limit::warn_before_upload(&mut api, &tenant.uuid, &tenant.name, paths.len()).await;
 
     let outcome = api
-        .create_assets_from_paths(
+        .upload_batch(
             &tenant.uuid,
             paths,
-            Some(folder_path.as_str()),
-            Some(&folder_uuid),
+            (Some(folder_path.as_str()), Some(&folder_uuid)),
             concurrent,
             show_progress,
+            collection_fields(sub_matches),
         )
         .await?;
 

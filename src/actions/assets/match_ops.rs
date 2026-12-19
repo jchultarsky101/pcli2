@@ -530,7 +530,9 @@ pub async fn geometric_match_asset(sub_matches: &ArgMatches) -> Result<(), CliEr
         is_assembly: asset.is_assembly(),
         metadata: metadata_map, // Include the asset's metadata
         parent_folder_id: None, // No parent folder ID
-        owner_id: None,         // No owner ID
+        details: None,
+        part_twin_job_id: None,
+        owner_id: None, // No owner ID
     };
 
     // Create enhanced response that includes the reference asset information
@@ -645,7 +647,9 @@ pub async fn part_match_asset(sub_matches: &ArgMatches) -> Result<(), CliError> 
         is_assembly: asset.is_assembly(),
         metadata: metadata_map, // Include the asset's metadata
         parent_folder_id: None, // No parent folder ID
-        owner_id: None,         // No owner ID
+        details: None,
+        part_twin_job_id: None,
+        owner_id: None, // No owner ID
     };
 
     // Create enhanced response that includes the reference asset information
@@ -768,7 +772,9 @@ pub async fn visual_match_asset(sub_matches: &ArgMatches) -> Result<(), CliError
         is_assembly: asset.is_assembly(),
         metadata: metadata_map, // Include the asset's metadata
         parent_folder_id: None, // No parent folder ID
-        owner_id: None,         // No owner ID
+        details: None,
+        part_twin_job_id: None,
+        owner_id: None, // No owner ID
     };
 
     // Create enhanced response that includes the reference asset information
@@ -1402,6 +1408,8 @@ pub(crate) fn reference_asset_response(
         is_assembly: asset.is_assembly(),
         metadata,
         parent_folder_id: None,
+        details: None,
+        part_twin_job_id: None,
         owner_id: None,
     }
 }
@@ -2679,6 +2687,8 @@ mod tests {
                 .map(|(k, v)| (k.to_string(), serde_json::Value::String(v.to_string())))
                 .collect::<HashMap<_, _>>(),
             parent_folder_id: None,
+            details: None,
+            part_twin_job_id: None,
             owner_id: None,
         }
     }

@@ -125,9 +125,24 @@ Options:
 | `--min-threshold N` / `--max-threshold N` | Similarity range, 0 to 100 (default 80 to 100). |
 | `--exclude-assemblies` | Leave assemblies out of the groups. |
 | `--exclude-exact-duplicates` | Leave out 100% matches that share a file name. |
+| `--cross-folder-matches-only` | Keep only matches between different selected folders. Requires at least two distinct selections. |
 | `--include-home` | Include the root folder's own assets. |
 | `--wait` | Poll until the report is `COMPLETED`, `FAILED` or `CANCELLED`, printing progress on stderr. |
 | `--poll-interval S` | Seconds between polls (default 5). |
+
+To compare two departments while ignoring duplicates within each department, run
+
+```bash
+pcli2 report create --folder-path "/Engineering" --folder-path "/Manufacturing" \
+  --cross-folder-matches-only --wait
+```
+
+Each selected folder includes its subtree. Repeated paths resolving to the
+same UUID count once. You can also repeat `--folder-uuid` in place of paths.
+`--include-home` counts the root's own assets as one additional selection.
+Without the flag, matches within a folder remain eligible. Report JSON exposes
+`crossFolderMatchesOnly` when returned by Physna. The final CSV column
+`CROSS_FOLDER_MATCHES_ONLY` is blank when the server omits the setting.
 
 With `--wait`, one failed poll is retried and a credential failure stops the
 command at once, as with every other long-running pcli2 command. A report that

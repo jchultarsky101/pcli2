@@ -231,6 +231,11 @@ pub struct Report {
     )]
     pub exclude_exact_duplicates: Option<bool>,
     #[serde(
+        rename = "crossFolderMatchesOnly",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub cross_folder_matches_only: Option<bool>,
+    #[serde(
         rename = "includeHomeFolderAssets",
         default,
         skip_serializing_if = "Option::is_none"
@@ -302,6 +307,12 @@ pub struct CreateDuplicationReportRequest {
     pub exclude_assemblies: bool,
     #[serde(rename = "excludeExactDuplicates")]
     pub exclude_exact_duplicates: bool,
+    #[serde(
+        rename = "crossFolderMatchesOnly",
+        default,
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub cross_folder_matches_only: bool,
     #[serde(rename = "includeHomeFolderAssets")]
     pub include_home_folder_assets: bool,
 }

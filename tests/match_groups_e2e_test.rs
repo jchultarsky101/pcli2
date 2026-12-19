@@ -169,3 +169,39 @@ fn the_excel_report_carries_a_summary_sheet() {
         assert!(strings.contains(expected), "missing {expected}");
     }
 }
+
+#[test]
+fn exclusive_excel_matches_accept_folder_case_variations() {
+    let (cli, _mocks) = chain_fixture();
+    let path = cli.dir.path().join("case.xlsx");
+    let output = cli
+        .cmd()
+        .args([
+            "folder",
+            "geometric-match",
+            "--folder-path",
+            "/parts",
+            "--exclusive",
+            "--format",
+            "xlsx",
+            "-o",
+        ])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
+    let mut xml = String::new();
+    std::io::Read::read_to_string(
+        &mut zip.by_name("xl/worksheets/sheet1.xml").unwrap(),
+        &mut xml,
+    )
+    .unwrap();
+    let sheet = roxmltree::Document::parse(&xml).unwrap();
+    let scores: Vec<_> = sheet
+        .descendants()
+        .filter(|n| n.has_tag_name("c") && matches!(n.attribute("r"), Some("C3" | "C4")))
+        .filter_map(|c| c.first_element_child()?.text())
+        .collect();
+    assert_eq!(scores, ["99.5", "97"]);
+}

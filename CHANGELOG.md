@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Folder matches with `--exclusive` now accept the same path capitalization as folder lookup. Excel and CSV geometric match reports preserve original metadata names when uppercasing would give two fields the same header.
 - Excel reports are saved on a thread with its own 8 MiB stack. Saving could overflow the 1 MiB main thread on Windows once zip was updated to 9.7.
 
 ### Changed

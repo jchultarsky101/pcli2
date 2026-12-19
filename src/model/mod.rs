@@ -103,7 +103,11 @@ pub fn path_is_within_folder(asset_path: impl AsRef<str>, folder_path: impl AsRe
     if folder == "/" {
         return true;
     }
-    asset == folder || asset.starts_with(&format!("{}/", folder))
+    // Match the folder resolver's ASCII case rules and require a whole component.
+    asset
+        .get(..folder.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(&folder))
+        && (asset.len() == folder.len() || asset.as_bytes().get(folder.len()) == Some(&b'/'))
 }
 
 #[cfg(test)]

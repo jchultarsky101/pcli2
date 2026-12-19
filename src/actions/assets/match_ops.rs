@@ -1179,9 +1179,17 @@ fn build_geometric_match_table(
     let mut headers = crate::model::GeometricMatchPair::csv_header();
     headers.retain(|header| header != COMPARISON_URL_HEADER);
     if with_metadata {
+        // Preserve existing uppercase headers unless distinct API fields would
+        // collapse into one label (for example, Supplier and supplier).
+        let mut counts = std::collections::HashMap::new();
         for key in &metadata_keys {
-            headers.push(format!("REF_{}", key.to_uppercase()));
-            headers.push(format!("CAN_{}", key.to_uppercase()));
+            *counts.entry(key.to_uppercase()).or_insert(0) += 1;
+        }
+        for key in &metadata_keys {
+            let upper = key.to_uppercase();
+            let label = if counts[&upper] > 1 { key } else { &upper };
+            headers.push(format!("REF_{label}"));
+            headers.push(format!("CAN_{label}"));
         }
     }
     headers.push(COMPARISON_URL_HEADER.to_string());
@@ -2784,6 +2792,28 @@ mod tests {
         assert_eq!(rows[1].len(), headers.len());
         assert_eq!(rows[1][2], "81.5");
         assert_eq!(rows[1].last().map(String::as_str), Some(""));
+    }
+
+    #[test]
+    fn case_distinct_metadata_keys_keep_their_values_and_unique_headers() {
+        let mut records = sample();
+        records[0].reference_asset = asset(
+            "/a/ref.prt",
+            REF_UUID,
+            &[("Material", "brass"), ("material", "steel")],
+        );
+        let (headers, rows) =
+            build_geometric_match_table(&records, true, &ReportProgress::disabled());
+        for (name, expected) in [
+            ("REF_Material", "brass"),
+            ("CAN_Material", ""),
+            ("REF_material", "steel"),
+            ("CAN_material", "alu"),
+            ("REF_FINISH", ""),
+        ] {
+            let col = headers.iter().position(|h| h == name).expect(name);
+            assert_eq!(rows[0][col], expected);
+        }
     }
 
     #[test]

@@ -33,6 +33,11 @@ also covers Homebrew, Docker, building from source, and upgrades.
 
 ## Connect to Physna
 
+**Choose the environment before signing in.** For the default Physna service, skip this step.
+If your organization uses a [named environment](https://jchultarsky101.github.io/pcli2/book/quickstart.html#multi-environment-configuration),
+run `pcli2 env use --name staging` with its configured name. Adding an environment
+does not activate it, even if it is the only one.
+
 You need a Physna service account with access to a tenant. Have your
 [client ID and secret](https://jchultarsky101.github.io/pcli2/book/quickstart.html#getting-api-credentials)
 ready. Enter them at the prompts, then list the tenants you can access.
@@ -42,7 +47,8 @@ pcli2 auth login
 pcli2 tenant list
 ```
 
-Replace `demo` with a tenant short name from the list. PCLI2 remembers your
+**Select a tenant even if only one appears.** Replace `demo` with its short name.
+PCLI2 remembers your
 selection for future commands. Use `--tenant` to override it for a single command.
 
 ```sh

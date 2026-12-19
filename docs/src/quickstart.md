@@ -16,6 +16,11 @@ After [installing PCLI2](installation.md), sign in, select a tenant and list its
 
 ## Authentication
 
+For the default Physna service, go straight to the credentials below. If your
+organization uses a [named environment](#multi-environment-configuration),
+select it with `pcli2 env use --name staging` before login, replacing `staging`
+with the configured name.
+
 Before using most PCLI2 commands, you need to authenticate with your Physna tenant. First, you'll need to obtain your API credentials.
 
 ### Getting API Credentials
@@ -58,7 +63,9 @@ before using a shared machine.
 
 ## Choosing a Tenant
 
-Replace `demo` with a short name from the list. You can also pass a tenant UUID
+Signing in and listing tenants do not select a tenant, even when the list
+contains one entry. Run `pcli2 tenant use` to choose interactively, or use the
+named form below. Replace `demo` with a short name from the list. You can also pass a tenant UUID
 to `--name`.
 
 ```bash
@@ -224,44 +231,34 @@ pcli2 config export --output my-config.yaml
 
 ## Multi-Environment Configuration
 
-PCLI2 supports multiple environment configurations, allowing you to easily switch between different Physna instances (e.g., development, staging, production):
+An environment sets the API, web and authentication URLs. A tenant determines
+which assets and folders you work with. If no named environment is active,
+PCLI2 uses the configured top-level URLs or the built-in defaults.
+
+Adding a profile does not activate it, even if it is the only one. Use the URLs
+provided by your administrator in place of the example URLs below.
 
 ```bash
-# Add a new environment configuration
-pcli2 env add --name "development" \
-  --api-url "https://dev-api.physna.com/v3" \
-  --ui-url "https://dev.physna.com" \
-  --auth-url "https://dev-auth.physna.com/oauth2/token"
-
-# Add a production environment
-pcli2 env add --name "production" \
-  --api-url "https://app-api.physna.com/v3" \
-  --ui-url "https://app.physna.com" \
-  --auth-url "https://physna-app.auth.us-east-2.amazoncognito.com/oauth2/token"
-
-# List all environments
-pcli2 env list
-
-# Switch to an environment (with interactive selection)
-pcli2 env use
-
-# Or switch to an environment by name
-pcli2 env use --name development
-
-# Get details of the active environment
-pcli2 env get
-
-# Get details of a specific environment
-pcli2 env get --name production
-
-# Reset all environment configurations
-pcli2 env reset
+pcli2 env add --name staging --api-url https://api.example.com/v3 --ui-url https://app.example.com --auth-url https://auth.example.com/oauth2/token
 ```
 
-Each environment can have its own:
-- API base URL (for API calls)
-- UI base URL (for comparison viewer links)
-- Authentication URL (for OAuth2 token requests)
+For an existing profile, skip `env add` and replace `staging` with a name from the list.
+
+```bash
+pcli2 env list
+pcli2 env use --name staging
+pcli2 env get
+pcli2 tenant get
+```
+
+Switching with `env use` restores the tenant last selected in that environment.
+If it has none, sign in as needed and [choose a tenant](#choosing-a-tenant).
+For a single command, pass both `--env` and `--tenant` to specify the target
+without changing either saved selection.
+
+```bash
+pcli2 folder list --env staging --tenant demo
+```
 
 ## Next Steps
 

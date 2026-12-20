@@ -298,7 +298,7 @@ impl GeometricMatchPair {
 /// Returned by the "match scores" endpoint as part of [`MatchScoresResponse`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GeometricMatchScores {
-    /// Overall geometric similarity. 100% means the two assets are geometrically identical.
+    /// Shape and proportion similarity. Zero when either directional score is below 1% and the score is not calculated.
     #[serde(rename = "matchPercentage")]
     pub match_percentage: f64,
     /// How much of the source (reference) asset's geometry exists in the target (candidate) asset.

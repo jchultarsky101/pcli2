@@ -109,6 +109,7 @@ async fn a_create_posts_the_request_and_reads_the_created_report() {
                 extensions: vec![".stl".to_string()],
                 exclude_assemblies: true,
                 exclude_exact_duplicates: false,
+                cross_folder_matches_only: false,
                 include_home_folder_assets: false,
             },
         )

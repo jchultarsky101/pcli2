@@ -203,6 +203,10 @@ pub fn report_command() -> Command {
                         .help("Leave assemblies out of the report groups"),
                 )
                 .arg(
+                    Arg::new("cross-folder-matches-only").long("cross-folder-matches-only").action(ArgAction::SetTrue)
+                    .help("Keep matches between distinct selected folders only (select at least two)"),
+                )
+                .arg(
                     Arg::new(PARAMETER_EXCLUDE_EXACT_DUPLICATES)
                         .long(PARAMETER_EXCLUDE_EXACT_DUPLICATES)
                         .action(ArgAction::SetTrue)

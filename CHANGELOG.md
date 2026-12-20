@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-19
+
+### Added
+- Request file size, part counts and geometry for one asset with `asset get --details`. Asset JSON includes the Part Twin job ID when available.
+- Assign new single and batch uploads to collections by ID or tenant-specific key.
+- Limit duplication reports to matches across selected folders with `report create --cross-folder-matches-only`.
+- Show sign-up and invitation status on user records. User and report CSV exports append the new fields.
+
+### Changed
+- Refresh the Physna OpenAPI snapshot to revision `74b8c38` and report nested field differences in the drift check.
+- Clarify how Physna scores geometric similarity when a directional score is below 1%.
+
 ## [3.0.0] - 2026-12-19
 
 ### Upgrading from 2.x
@@ -1421,7 +1433,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Configuration management
 - Context management for multi-tenant support
 
-[Unreleased]: https://github.com/jchultarsky101/pcli2/compare/v3.0.0...develop
+[Unreleased]: https://github.com/jchultarsky101/pcli2/compare/v3.1.0...develop
+[3.1.0]: https://github.com/jchultarsky101/pcli2/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/jchultarsky101/pcli2/compare/v2.9.1...v3.0.0
 [0.2.20]: https://github.com/physna/pcli2/compare/v0.2.19...v0.2.20
 [0.2.19]: https://github.com/physna/pcli2/compare/v0.2.18...v0.2.19

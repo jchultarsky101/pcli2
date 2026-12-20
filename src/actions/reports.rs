@@ -311,7 +311,16 @@ pub async fn create_report(sub_matches: &ArgMatches) -> Result<(), CliError> {
         excluded_folder_ids.push(id.to_string());
     }
 
+    let cross_folder_matches_only = sub_matches.get_flag("cross-folder-matches-only");
+    if cross_folder_matches_only {
+        let mut seen = std::collections::HashSet::new();
+        folder_ids.retain(|id| seen.insert(id.clone()));
+        if folder_ids.len() + usize::from(include_home) < 2 {
+            return Err(CliActionError::BusinessLogicError("--cross-folder-matches-only requires at least two distinct folders (including --include-home)".into()).into());
+        }
+    }
     let request = CreateDuplicationReportRequest {
+        cross_folder_matches_only,
         name,
         min_threshold,
         max_threshold,
@@ -422,6 +431,7 @@ mod tests {
             excluded_folder_ids: None,
             exclude_assemblies: None,
             exclude_exact_duplicates: None,
+            cross_folder_matches_only: None,
             include_home_folder_assets: None,
             metadata_filters: None,
             search_query: None,

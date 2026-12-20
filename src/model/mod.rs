@@ -312,6 +312,8 @@ mod deterministic_output_tests {
             is_assembly: false,
             metadata: meta,
             parent_folder_id: None,
+            details: None,
+            part_twin_job_id: None,
             owner_id: None,
         };
         let json = serde_json::to_string(&asset).unwrap();

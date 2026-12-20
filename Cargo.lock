@@ -2050,7 +2050,7 @@ dependencies = [
 
 [[package]]
 name = "pcli2"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "assert_cmd",
  "base64",

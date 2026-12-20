@@ -27,6 +27,7 @@ fn report_header() -> Vec<String> {
         "CREATED_AT",
         "UPDATED_AT",
         "CREATOR",
+        "CROSS_FOLDER_MATCHES_ONLY",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -49,6 +50,10 @@ fn report_record(report: &Report) -> Vec<String> {
             .creator
             .as_ref()
             .map(|c| c.email.clone())
+            .unwrap_or_default(),
+        report
+            .cross_folder_matches_only
+            .map(|v| v.to_string())
             .unwrap_or_default(),
     ]
 }
@@ -181,6 +186,7 @@ mod tests {
             excluded_folder_ids: None,
             exclude_assemblies: Some(false),
             exclude_exact_duplicates: Some(false),
+            cross_folder_matches_only: Some(true),
             include_home_folder_assets: Some(false),
             metadata_filters: None,
             search_query: None,
@@ -202,11 +208,11 @@ mod tests {
         let mut lines = out.lines();
         assert_eq!(
             lines.next().unwrap(),
-            "ID,NAME,TYPE,STATUS,PROGRESS,GROUPS,MIN_THRESHOLD,MAX_THRESHOLD,CREATED_AT,UPDATED_AT,CREATOR"
+            "ID,NAME,TYPE,STATUS,PROGRESS,GROUPS,MIN_THRESHOLD,MAX_THRESHOLD,CREATED_AT,UPDATED_AT,CREATOR,CROSS_FOLDER_MATCHES_ONLY"
         );
         assert_eq!(
             lines.next().unwrap(),
-            "f046e5b8-c08b-4bbb-b685-c6fd85e4d1b1,Custom 9/21/2026,CUSTOM,COMPLETED,100,1,80,99.5,2026-09-21T18:33:10.382Z,2026-09-21T18:33:11.254Z,someone@example.com"
+            "f046e5b8-c08b-4bbb-b685-c6fd85e4d1b1,Custom 9/21/2026,CUSTOM,COMPLETED,100,1,80,99.5,2026-09-21T18:33:10.382Z,2026-09-21T18:33:11.254Z,someone@example.com,true"
         );
     }
 
@@ -236,7 +242,7 @@ mod tests {
         assert_eq!(list.format(csv(false)).unwrap(), "");
         assert_eq!(
             list.format(csv(true)).unwrap(),
-            "ID,NAME,TYPE,STATUS,PROGRESS,GROUPS,MIN_THRESHOLD,MAX_THRESHOLD,CREATED_AT,UPDATED_AT,CREATOR"
+            "ID,NAME,TYPE,STATUS,PROGRESS,GROUPS,MIN_THRESHOLD,MAX_THRESHOLD,CREATED_AT,UPDATED_AT,CREATOR,CROSS_FOLDER_MATCHES_ONLY"
         );
     }
 

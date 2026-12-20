@@ -28,9 +28,9 @@ pcli2 report list --limit 5
 ```
 
 ```csv
-ID,NAME,TYPE,STATUS,PROGRESS,GROUPS,MIN_THRESHOLD,MAX_THRESHOLD,CREATED_AT,UPDATED_AT,CREATOR
-f046e5b8-c08b-4bbb-b685-c6fd85e4d1b1,Custom 9/21/2026,CUSTOM,COMPLETED,100,1,80,100,2026-09-21T18:33:10.382Z,2026-09-21T18:33:11.254Z,someone@physna.com
-98e51614-3e5b-4eee-957b-fa19699535ce,Custom 9/21/2026,CUSTOM,FAILED,20,0,80,100,2026-09-21T18:13:25.987Z,2026-09-22T14:16:24.033Z,someone@physna.com
+ID,NAME,TYPE,STATUS,PROGRESS,GROUPS,MIN_THRESHOLD,MAX_THRESHOLD,CREATED_AT,UPDATED_AT,CREATOR,CROSS_FOLDER_MATCHES_ONLY
+f046e5b8-c08b-4bbb-b685-c6fd85e4d1b1,Custom 9/21/2026,CUSTOM,COMPLETED,100,1,80,100,2026-09-21T18:33:10.382Z,2026-09-21T18:33:11.254Z,someone@physna.com,
+98e51614-3e5b-4eee-957b-fa19699535ce,Custom 9/21/2026,CUSTOM,FAILED,20,0,80,100,2026-09-21T18:13:25.987Z,2026-09-22T14:16:24.033Z,someone@physna.com,
 ```
 
 `--type` takes `DUPLICATION`, `SIMPLIFICATION` or `CUSTOM`; `--status` takes
@@ -125,9 +125,24 @@ Options:
 | `--min-threshold N` / `--max-threshold N` | Similarity range, 0 to 100 (default 80 to 100). |
 | `--exclude-assemblies` | Leave assemblies out of the groups. |
 | `--exclude-exact-duplicates` | Leave out 100% matches that share a file name. |
+| `--cross-folder-matches-only` | Keep only matches between different selected folders. Requires at least two distinct selections. |
 | `--include-home` | Include the root folder's own assets. |
 | `--wait` | Poll until the report is `COMPLETED`, `FAILED` or `CANCELLED`, printing progress on stderr. |
 | `--poll-interval S` | Seconds between polls (default 5). |
+
+To compare two departments while ignoring duplicates within each department, run
+
+```bash
+pcli2 report create --folder-path "/Engineering" --folder-path "/Manufacturing" \
+  --cross-folder-matches-only --wait
+```
+
+Each selected folder includes its subtree. Repeated paths resolving to the
+same UUID count once. You can also repeat `--folder-uuid` in place of paths.
+`--include-home` counts the root's own assets as one additional selection.
+Without the flag, matches within a folder remain eligible. Report JSON exposes
+`crossFolderMatchesOnly` when returned by Physna. The final CSV column
+`CROSS_FOLDER_MATCHES_ONLY` is blank when the server omits the setting.
 
 With `--wait`, one failed poll is retried and a credential failure stops the
 command at once, as with every other long-running pcli2 command. A report that

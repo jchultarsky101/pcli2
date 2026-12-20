@@ -130,13 +130,29 @@ For bulk operations, `asset create-batch` allows you to upload multiple files at
 pcli2 asset create-batch --input "models/*.stl" --folder-path /Home/BatchUpload/
 ```
 
+To group the new models in a collection, add a tenant-specific key to the
+upload command. The first upload creates the collection if needed. Later
+uploads with the same key join it.
+
+```bash
+pcli2 asset create-batch --input "models/*.stl" --folder-path /Home/BatchUpload/ \
+  --collection-key design-review --collection-name "Design review"
+```
+
+Use this command **instead of** the previous batch example. Uploading with
+`--skip-existing` leaves existing files out of the new collection.
+See [collection options](commands.md#upload-assets-to-a-collection) for IDs and tags.
+
 ### Viewing and Managing Assets
 
 Use these commands to inspect and manage your assets:
 
 ```bash
-# View asset details
+# Look up an asset
 pcli2 asset get --path /Home/MyFolder/model.stl
+
+# Request file size, part counts and geometry once indexing finishes
+pcli2 asset get --path /Home/MyFolder/model.stl --details --pretty
 
 # Delete an asset
 pcli2 asset delete --path /Home/MyFolder/model.stl

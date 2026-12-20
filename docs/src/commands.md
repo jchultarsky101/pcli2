@@ -125,6 +125,48 @@ pcli2 asset thumbnail        # Download asset thumbnail
 pcli2 asset metadata         # Manage asset metadata (get, create, create-batch, delete, inference)
 ```
 
+#### Request file and geometry details
+
+Use `--details` for one asset, identified by its exact path or UUID.
+
+```bash
+pcli2 asset get --path "/Parts/bracket.stl" --details --pretty
+pcli2 asset get --uuid "$ASSET_UUID" --details --format csv --headers
+```
+
+The JSON `details` object can include `fileName`, `fileType`, `fileSizeBytes`,
+`partInstanceCount`, `uniquePartCount` and `geometry`. An assembly can contain
+several instances of one part. Geometry can include a bounding box, solid
+volume in mm³ and surface area in mm². Fields the service cannot yet compute
+are absent, including geometry while a model is indexing. CSV leaves unknown
+values blank and encodes geometry as JSON in one cell.
+
+When available, `partTwinJobId` identifies the job that produced the model.
+It appears in asset JSON and in the extended CSV column `PART_TWIN_JOB_ID`.
+The service reads storage and search indexes for detailed requests. Ordinary
+lookups and multi-UUID batch requests avoid that work. Use a separate
+`asset get --details` call for each UUID when you need these fields.
+
+#### Upload assets to a collection
+
+```bash
+pcli2 asset create --input bracket.stl --folder-path "/Parts" --collection-id "$COLLECTION_ID"
+pcli2 asset create-batch --input "parts/*.stl" --folder-path "/Parts" \
+  --collection-key "review-2027" --collection-name "Engineering review" --collection-tags "IDQ,review"
+```
+
+Choose one collection selector for new uploads.
+
+- `--collection-id` adds files to an existing collection. An unknown ID fails before storage.
+- `--collection-key` accepts up to 255 characters and is unique within the tenant.
+  The first upload creates the collection. Concurrent uploads with the same key join it.
+- `--collection-name` and `--collection-tags` require a key and apply only at creation.
+  The name defaults to the key. Separate tags with commas.
+
+Collection options cannot be combined with `--override`. In-place replacement
+does not assign collections. Batch uploads apply the same selection to every
+new file. Files skipped with `--skip-existing` keep their current memberships.
+
 #### Asset List Command
 
 The `asset list` command lists assets in a folder with various filtering and formatting options.
@@ -585,6 +627,22 @@ pcli2 completions    # Generate shell completions for various shells
 pcli2 man            # Generate man pages for all commands
 pcli2 doctor         # Check the local setup: binary, configuration, credentials, token, tenant, caches, connectivity
 ```
+
+#### User account and invitation status
+
+`user list` and `user get` expose three optional fields in JSON and append
+corresponding CSV columns. Missing values appear as empty CSV cells.
+The default list table stays compact. To inspect invitations, use
+`pcli2 user list --format table --columns email,sign_up_status,invitation_bounced`.
+
+| JSON field | CSV column | Meaning |
+|---|---|---|
+| `signUpStatus` | `SIGN_UP_STATUS` | `invited`, `signed-up-not-confirmed` or `active` when tracked |
+| `invitationBounced` | `INVITATION_BOUNCED` | A bounced invitation may indicate an invalid email address |
+| `invitationResendableAt` | `INVITATION_RESENDABLE_AT` | Earliest time to resend a bounced invitation |
+
+An absent status can indicate a service account, unavailable tracking or a failed lookup.
+An absent bounce flag does not establish successful delivery.
 
 #### Cache Management Command
 

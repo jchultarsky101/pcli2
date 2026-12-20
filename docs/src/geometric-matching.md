@@ -445,7 +445,7 @@ pcli2 asset similarity \
 
 The `geometric` scores describe how similar the two models are:
 
-- **matchPercentage**: Overall geometric similarity (100% = geometrically identical)
+- **matchPercentage**: Similarity of overall shape and proportions. When either directional score is below 1%, Physna skips the calculation and returns 0. A zero can therefore mean the score was unavailable. Use the two directional scores to assess shared geometry.
 - **forwardMatchPercentage**: How much of the reference asset's geometry exists in the candidate
 - **reverseMatchPercentage**: How much of the candidate asset's geometry exists in the reference
 

@@ -22,6 +22,38 @@ use crate::commands::params::{
 };
 use clap::{Arg, ArgAction, Command};
 
+fn collection_args() -> [Arg; 4] {
+    let value = |id: &'static str| {
+        Arg::new(id).long(id).value_parser(|s: &str| {
+            if s.trim().is_empty() {
+                Err("expected a nonempty value")
+            } else {
+                Ok(s.to_owned())
+            }
+        })
+    };
+    [
+        value("collection-id")
+            .conflicts_with_all(["collection-key", "collection-name", "collection-tags"])
+            .help("Add uploads to an existing collection by ID"),
+        value("collection-key")
+            .value_parser(|s: &str| {
+                if s.trim().is_empty() || s.chars().count() > 255 {
+                    Err("expected a nonblank key of at most 255 characters")
+                } else {
+                    Ok(s.to_owned())
+                }
+            })
+            .help("Create or reuse a collection by tenant-specific key"),
+        value("collection-name")
+            .requires("collection-key")
+            .help("Name for a newly created collection"),
+        value("collection-tags")
+            .requires("collection-key")
+            .help("Comma-separated tags for a newly created collection"),
+    ]
+}
+
 /// Create the asset command with all its subcommands.
 pub fn asset_command() -> Command {
     Command::new(COMMAND_ASSET)
@@ -30,6 +62,7 @@ pub fn asset_command() -> Command {
         .subcommand(
             Command::new(COMMAND_GET)
                 .about("Get asset details")
+                .arg(Arg::new("details").long("details").action(ArgAction::SetTrue).help("Fetch file size, part counts and indexed geometry for a single asset"))
                 .after_help(crate::commands::examples(&[
                     ("One asset by its path", "pcli2 asset get --path /Home/Parts/bracket.stl"),
                     ("Several assets by UUID, as CSV with headers", "pcli2 asset get --uuid 11111111-1111-1111-1111-111111111111 --uuid 22222222-2222-2222-2222-222222222222 --format csv --headers"),
@@ -50,7 +83,7 @@ pub fn asset_command() -> Command {
         )
         .subcommand(
             Command::new(COMMAND_CREATE)
-                .visible_alias("upload")
+                .visible_alias("upload").args(collection_args())
                 .about("Create a new asset by uploading a file")
                 .after_help(crate::commands::examples(&[
                     ("Upload a file into a folder", "pcli2 asset create --input bracket.stl --folder-path /Home/Parts"),
@@ -66,14 +99,14 @@ pub fn asset_command() -> Command {
                 .arg(format_with_headers_parameter())
                 .arg(format_pretty_parameter())
                 .arg(format_parameter().value_parser([FORMAT_JSON, FORMAT_CSV, "table"]))
-                .arg(override_parameter())
+                .arg(override_parameter().conflicts_with_all(["collection-id","collection-key"]))
                 .arg(restore_metadata_parameter())
                 .arg(dry_run_parameter()),
         )
         .subcommand(
             Command::new(COMMAND_CREATE_BATCH)
                 .about("Create multiple assets by uploading files matching a glob pattern")
-                .visible_alias("upload-batch")
+                .visible_alias("upload-batch").args(collection_args())
                 .arg(tenant_parameter())
                 .arg(
                     input_parameter("Glob pattern or comma-separated list of files to upload (e.g. \"data/*.stl\" or \"a.stl,b.stl\")")

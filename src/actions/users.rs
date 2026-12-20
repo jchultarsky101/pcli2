@@ -16,6 +16,15 @@ pub struct User {
     pub id: String,
     /// The email address of the user
     pub email: String,
+    #[serde(rename = "signUpStatus", skip_serializing_if = "Option::is_none")]
+    pub sign_up_status: Option<String>,
+    #[serde(rename = "invitationBounced", skip_serializing_if = "Option::is_none")]
+    pub invitation_bounced: Option<bool>,
+    #[serde(
+        rename = "invitationResendableAt",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub invitation_resendable_at: Option<String>,
     /// The tenant settings for the user
     pub settings: UserSettings,
     /// The creation timestamp of the user account
@@ -57,6 +66,52 @@ pub struct SingleUserResponse {
     pub user: User,
 }
 
+fn user_csv(
+    users: &[User],
+    headers: bool,
+    compact: bool,
+) -> Result<String, crate::format::FormattingError> {
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    const HEADERS: [&str; 9] = [
+        "USER_ID",
+        "EMAIL",
+        "TENANT_ROLE",
+        "USER_ENABLED",
+        "CREATED_AT",
+        "UPDATED_AT",
+        "SIGN_UP_STATUS",
+        "INVITATION_BOUNCED",
+        "INVITATION_RESENDABLE_AT",
+    ];
+    let width = if compact { 6 } else { HEADERS.len() };
+    if headers {
+        writer.write_record(&HEADERS[..width])?;
+    }
+    for user in users {
+        let values = [
+            user.id.as_str(),
+            user.email.as_str(),
+            user.settings.tenant_role.as_str(),
+            if user.settings.user_enabled {
+                "true"
+            } else {
+                "false"
+            },
+            &user.created_at,
+            &user.updated_at,
+            user.sign_up_status.as_deref().unwrap_or_default(),
+            match user.invitation_bounced {
+                Some(true) => "true",
+                Some(false) => "false",
+                None => "",
+            },
+            user.invitation_resendable_at.as_deref().unwrap_or_default(),
+        ];
+        writer.write_record(&values[..width])?;
+    }
+    crate::format::csv_text(writer.into_inner()?).map_err(crate::format::FormattingError::Utf8Error)
+}
+
 impl Formattable for User {
     fn format(&self, format: &OutputFormat) -> Result<String, crate::format::FormattingError> {
         match format {
@@ -69,30 +124,7 @@ impl Formattable for User {
                 json.map_err(crate::format::FormattingError::JsonSerializationError)
             }
             OutputFormat::Csv(options) => {
-                let mut wtr = csv::Writer::from_writer(vec![]);
-
-                if options.with_headers {
-                    wtr.serialize((
-                        "USER_ID",
-                        "EMAIL",
-                        "TENANT_ROLE",
-                        "USER_ENABLED",
-                        "CREATED_AT",
-                        "UPDATED_AT",
-                    ))?;
-                }
-
-                wtr.serialize((
-                    &self.id,
-                    &self.email,
-                    &self.settings.tenant_role,
-                    &self.settings.user_enabled,
-                    &self.created_at,
-                    &self.updated_at,
-                ))?;
-
-                let data = wtr.into_inner()?;
-                crate::format::csv_text(data).map_err(crate::format::FormattingError::Utf8Error)
+                user_csv(std::slice::from_ref(self), options.with_headers, false)
             }
             _ => Err(crate::format::FormattingError::UnsupportedOutputFormat(
                 format.to_string(),
@@ -112,34 +144,11 @@ impl Formattable for UserListResponse {
                 };
                 json.map_err(crate::format::FormattingError::JsonSerializationError)
             }
-            OutputFormat::Csv(options) => {
-                let mut wtr = csv::Writer::from_writer(vec![]);
-
-                if options.with_headers {
-                    wtr.serialize((
-                        "USER_ID",
-                        "EMAIL",
-                        "TENANT_ROLE",
-                        "USER_ENABLED",
-                        "CREATED_AT",
-                        "UPDATED_AT",
-                    ))?;
-                }
-
-                for user in &self.users {
-                    wtr.serialize((
-                        &user.id,
-                        &user.email,
-                        &user.settings.tenant_role,
-                        &user.settings.user_enabled,
-                        &user.created_at,
-                        &user.updated_at,
-                    ))?;
-                }
-
-                let data = wtr.into_inner()?;
-                crate::format::csv_text(data).map_err(crate::format::FormattingError::Utf8Error)
-            }
+            OutputFormat::Csv(options) => user_csv(
+                &self.users,
+                options.with_headers,
+                crate::format::compact_table(),
+            ),
             _ => Err(crate::format::FormattingError::UnsupportedOutputFormat(
                 format.to_string(),
             )),

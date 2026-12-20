@@ -240,6 +240,15 @@ impl PhysnaApiClient {
         tenant_uuid: &Uuid,
         asset_uuid: &Uuid,
     ) -> Result<crate::model::AssetResponse, ApiError> {
+        self.fetch_asset(tenant_uuid, asset_uuid, false).await
+    }
+
+    pub(crate) async fn fetch_asset(
+        &mut self,
+        tenant_uuid: &Uuid,
+        asset_uuid: &Uuid,
+        details: bool,
+    ) -> Result<crate::model::AssetResponse, ApiError> {
         debug!(
             "Getting asset details for tenant_uuid: {}, asset_uuid: {}",
             tenant_uuid, asset_uuid
@@ -248,6 +257,11 @@ impl PhysnaApiClient {
             "{}/tenants/{}/assets/{}",
             self.base_url, tenant_uuid, asset_uuid
         );
+        let url = if details {
+            format!("{url}?includeDetails=true")
+        } else {
+            url
+        };
         let response: SingleAssetResponse = self.get(&url).await?;
         debug!(
             "Successfully retrieved asset details for asset_id: {}",
@@ -330,7 +344,7 @@ impl PhysnaApiClient {
     ///     let mut client = PhysnaApiClient::new();
     ///     let tenant_uuid = Uuid::parse_str("550e8400-e29b-41d4-a716-446655440000").unwrap();
     ///     let folder_uuid = Uuid::parse_str("660e8400-e29b-41d4-a716-446655440000").unwrap();
-    ///     let asset = client.create_asset(&tenant_uuid, Path::new("/path/to/file.stl"), &"/Home/MyFolder".to_string(), &folder_uuid).await?;
+    ///     let asset = client.create_asset(&tenant_uuid, Path::new("/path/to/file.stl"), "/Home/MyFolder", &folder_uuid).await?;
     ///     println!("Created asset with UUID: {}", asset.uuid());
     ///     Ok(())
     /// }
@@ -339,7 +353,7 @@ impl PhysnaApiClient {
         &mut self,
         tenant_uuid: &Uuid,
         file_path: &Path,
-        asset_path: &String,
+        asset_path: &str,
         folder_uuid: &Uuid,
     ) -> Result<crate::model::Asset, ApiError> {
         self.create_asset_with_metadata(tenant_uuid, file_path, asset_path, folder_uuid, None)
@@ -350,12 +364,24 @@ impl PhysnaApiClient {
         &mut self,
         tenant_uuid: &Uuid,
         file_path: &Path,
-        asset_path: &String,
+        asset_path: &str,
         // Kept for API stability; the upload targets the folder via the full
         // asset path (`createMissingFolders=true`), not a folder id.
         _folder_uuid: &Uuid,
         metadata: Option<&std::collections::HashMap<String, serde_json::Value>>,
     ) -> Result<crate::model::Asset, ApiError> {
+        self.upload_asset(tenant_uuid, file_path, asset_path, metadata, &[])
+            .await
+    }
+
+    pub(crate) async fn upload_asset(
+        &mut self,
+        tenant_uuid: &Uuid,
+        file_path: &Path,
+        asset_path: &str,
+        metadata: Option<&std::collections::HashMap<String, serde_json::Value>>,
+        collection: &[(&'static str, String)],
+    ) -> Result<Asset, ApiError> {
         trace!("Creating new asset by uploading a file...");
 
         let url = format!("{}/tenants/{}/assets", self.base_url, tenant_uuid);
@@ -401,9 +427,12 @@ impl PhysnaApiClient {
             // Send the full asset path and let the API handle folder creation
             let form = reqwest::multipart::Form::new()
                 .part("file", file_part)
-                .text("path", asset_path.clone())
+                .text("path", asset_path.to_owned())
                 .text("metadata", metadata_json.clone())
                 .text("createMissingFolders", "true");
+            let form = collection
+                .iter()
+                .fold(form, |form, (key, value)| form.text(*key, value.clone()));
             Ok(client.post(&url).multipart(form))
         };
 
@@ -544,6 +573,27 @@ impl PhysnaApiClient {
         concurrent: usize,
         show_progress: bool,
     ) -> Result<BatchUploadOutcome, ApiError> {
+        self.upload_batch(
+            tenant_uuid,
+            paths,
+            (folder_path, folder_uuid),
+            concurrent,
+            show_progress,
+            vec![],
+        )
+        .await
+    }
+
+    pub(crate) async fn upload_batch(
+        &mut self,
+        tenant_uuid: &Uuid,
+        paths: Vec<std::path::PathBuf>,
+        destination: (Option<&str>, Option<&Uuid>),
+        concurrent: usize,
+        show_progress: bool,
+        collection: Vec<(&'static str, String)>,
+    ) -> Result<BatchUploadOutcome, ApiError> {
+        let (folder_path, folder_uuid) = destination;
         debug!(
             "Creating batch assets in tenant: {}, folder_path: {:?}, folder_id: {:?}",
             &tenant_uuid, folder_path, folder_uuid
@@ -615,6 +665,7 @@ impl PhysnaApiClient {
                 let tx = tx.clone();
                 let client_template = client_template.clone();
                 let folder_path = folder_path.clone();
+                let collection = collection.clone();
                 let folder_uuid = folder_uuid_required;
                 let progress_bar = progress_bar.clone();
                 let tenant_uuid = *tenant_uuid;
@@ -655,7 +706,7 @@ impl PhysnaApiClient {
                         path_str, asset_path, folder_uuid
                     );
                     let result = client
-                        .create_asset(&tenant_uuid, &path_buf, &asset_path, &folder_uuid)
+                        .upload_asset(&tenant_uuid, &path_buf, &asset_path, None, &collection)
                         .await;
 
                     // Update progress bar if present

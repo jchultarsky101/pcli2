@@ -67,11 +67,19 @@ impl Asset {
     /// Generate CSV output with metadata columns
     #[allow(clippy::result_large_err)]
     pub fn to_csv_with_metadata(&self, with_headers: bool) -> Result<String, FormattingError> {
+        self.asset_csv(with_headers, true)
+    }
+
+    fn asset_csv(
+        &self,
+        with_headers: bool,
+        include_metadata: bool,
+    ) -> Result<String, FormattingError> {
         let mut wtr = Writer::from_writer(vec![]);
 
         // Get all unique metadata keys to create headers
         let mut metadata_keys = std::collections::HashSet::new();
-        if let Some(metadata) = self.metadata() {
+        if let Some(metadata) = self.metadata().filter(|_| include_metadata) {
             for key in metadata.keys() {
                 metadata_keys.insert(key.clone());
             }
@@ -91,6 +99,20 @@ impl Asset {
                 "UUID".to_string(),
             ];
 
+            if self.details.is_some() {
+                header_row.extend(
+                    [
+                        "FILE_NAME",
+                        "FILE_TYPE",
+                        "FILE_SIZE_BYTES",
+                        "PART_INSTANCE_COUNT",
+                        "UNIQUE_PART_COUNT",
+                        "GEOMETRY",
+                        "PART_TWIN_JOB_ID",
+                    ]
+                    .map(String::from),
+                );
+            }
             // Add metadata column headers
             for key in &sorted_keys {
                 header_row.push(format!("META_{}", key.to_uppercase()));
@@ -111,6 +133,21 @@ impl Asset {
             self.uuid().to_string(),
         ];
 
+        if let Some(d) = &self.details {
+            let number = |n: Option<u64>| n.map(|v| v.to_string()).unwrap_or_default();
+            data_row.extend([
+                d.file_name.clone(),
+                d.file_type.clone().unwrap_or_default(),
+                number(d.file_size_bytes),
+                number(d.part_instance_count),
+                number(d.unique_part_count),
+                d.geometry
+                    .as_ref()
+                    .map(ToString::to_string)
+                    .unwrap_or_default(),
+                self.part_twin_job_id.clone().unwrap_or_default(),
+            ]);
+        }
         // Add metadata values in the same order as headers
         if let Some(metadata) = self.metadata() {
             for key in &sorted_keys {
@@ -186,8 +223,8 @@ impl Asset {
             }
             OutputFormat::Csv(options) => {
                 // For CSV format with metadata, we need to include metadata fields as columns
-                if include_metadata {
-                    self.to_csv_with_metadata(options.with_headers)
+                if include_metadata || self.details.is_some() {
+                    self.asset_csv(options.with_headers, include_metadata)
                 } else {
                     Ok(self.to_csv(options.with_headers)?)
                 }

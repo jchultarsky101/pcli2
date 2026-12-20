@@ -20,11 +20,30 @@ where
     sorted.serialize(serializer)
 }
 
-// Asset models for Physna V3 API
+/// Optional storage and indexing data returned by includeDetails.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetDetails {
+    pub file_name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_size_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub part_instance_count: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unique_part_count: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub geometry: Option<serde_json::Value>,
+}
 
 /// Represents an asset response from the Physna V3 API
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AssetResponse {
+    #[serde(rename = "partTwinJobId", skip_serializing_if = "Option::is_none")]
+    pub part_twin_job_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub details: Option<AssetDetails>,
     /// The UUID of the asset (mapped from JSON "id" field)
     #[serde(rename = "id")]
     pub uuid: Uuid,
@@ -273,6 +292,10 @@ impl From<HashMap<String, serde_json::Value>> for AssetMetadata {
 ///
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Asset {
+    #[serde(rename = "partTwinJobId", skip_serializing_if = "Option::is_none")]
+    pub part_twin_job_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub details: Option<AssetDetails>,
     uuid: Uuid,
     name: String,
     path: String,
@@ -334,6 +357,8 @@ impl Asset {
         is_assembly: bool,
     ) -> Asset {
         Asset {
+            part_twin_job_id: None,
+            details: None,
             uuid,
             name,
             path,
@@ -522,18 +547,24 @@ impl From<&AssetResponse> for Asset {
             .map(|(_, name)| name.to_string())
             .unwrap_or_else(|| asset_response.path.clone());
 
-        Asset::new(
+        let mut asset = Asset::new(
             asset_response.uuid.to_owned(),
             name.to_string(),
             asset_response.path.clone(),
-            None, // file_size not in current API response
+            asset_response
+                .details
+                .as_ref()
+                .and_then(|d| d.file_size_bytes),
             Some(asset_response.asset_type.clone()),
             Some(asset_response.state.clone()),
             Some(asset_response.created_at.clone()),
             Some(asset_response.updated_at.clone()),
             Some(asset_response.metadata.clone().into()),
             asset_response.is_assembly, // Pass the is_assembly field
-        )
+        );
+        asset.details = asset_response.details.clone();
+        asset.part_twin_job_id = asset_response.part_twin_job_id.clone();
+        asset
     }
 }
 

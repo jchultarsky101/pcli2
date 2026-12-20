@@ -768,6 +768,64 @@ fn referenced_schemas(spec: &Value, value: &Value, seen: &mut BTreeSet<String>) 
     }
 }
 
+/// Keep each changed operation/schema together, but identify the exact fields.
+fn field_changes(path: &str, before: &Value, after: &Value, out: &mut Vec<String>) {
+    fn preview(value: &Value) -> String {
+        let text = value.to_string();
+        if text.chars().count() > 220 {
+            format!("{}…", text.chars().take(220).collect::<String>())
+        } else {
+            text
+        }
+    }
+    if before == after {
+        return;
+    }
+    match (before, after) {
+        (Value::Object(a), Value::Object(b)) => {
+            for key in a.keys().chain(b.keys()).collect::<BTreeSet<_>>() {
+                let field = format!("{path}.{key}");
+                match (a.get(key), b.get(key)) {
+                    (Some(old), Some(new)) => field_changes(&field, old, new, out),
+                    (None, Some(new)) => out.push(format!("{field} added: {}", preview(new))),
+                    (Some(old), None) => out.push(format!("{field} removed: {}", preview(old))),
+                    _ => unreachable!(),
+                }
+            }
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            for (i, (old, new)) in a.iter().zip(b).enumerate() {
+                field_changes(&format!("{path}[{i}]"), old, new, out);
+            }
+            for (i, v) in a.iter().enumerate().skip(b.len()) {
+                out.push(format!("{path}[{i}] removed: {}", preview(v)));
+            }
+            for (i, v) in b.iter().enumerate().skip(a.len()) {
+                out.push(format!("{path}[{i}] added: {}", preview(v)));
+            }
+        }
+        _ => out.push(format!("{path}: {} -> {}", preview(before), preview(after))),
+    }
+}
+
+#[test]
+fn drift_reports_nested_changes_and_distinguishes_missing_from_null() {
+    let mut changes = vec![];
+    field_changes(
+        "schema",
+        &json!({"properties":{"asset":{"$ref":"Asset"}},"parameters":[null],"old":null}),
+        &json!({"properties":{"asset":{"$ref":"AssetWithDetails","x-sunset":"2027-01-27"}},"parameters":[null,{"name":"includeDetails"}]}),
+        &mut changes,
+    );
+    assert!(changes
+        .contains(&r#"schema.properties.asset.$ref: "Asset" -> "AssetWithDetails""#.to_string()));
+    assert!(changes.iter().any(|x| x.contains("asset.x-sunset added")));
+    assert!(changes
+        .iter()
+        .any(|x| x.contains("parameters[1] added") && x.contains("includeDetails")));
+    assert!(changes.contains(&"schema.old removed: null".to_string()));
+}
+
 #[tokio::test]
 #[ignore = "fetches the live specification; run by the spec-drift workflow"]
 async fn live_spec_matches_the_snapshot() {
@@ -801,7 +859,12 @@ async fn live_spec_matches_the_snapshot() {
                 continue;
             }
             if ours != theirs {
-                differences.push(format!("{} {} changed", method.to_uppercase(), path));
+                field_changes(
+                    &format!("{} {}", method.to_uppercase(), path),
+                    ours,
+                    theirs,
+                    &mut differences,
+                );
             }
         }
     }
@@ -816,38 +879,7 @@ async fn live_spec_matches_the_snapshot() {
             &snapshot["components"]["schemas"][&name],
             &live["components"]["schemas"][&name],
         );
-        if ours != theirs {
-            let describe = |v: &Value| -> String {
-                let props: Vec<String> = v["properties"]
-                    .as_object()
-                    .map(|m| {
-                        let required: BTreeSet<&str> = v["required"]
-                            .as_array()
-                            .map(|r| r.iter().filter_map(Value::as_str).collect())
-                            .unwrap_or_default();
-                        m.keys()
-                            .map(|k| {
-                                if required.contains(k.as_str()) {
-                                    format!("{k}*")
-                                } else {
-                                    k.clone()
-                                }
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                if props.is_empty() {
-                    serde_json::to_string(v).unwrap()
-                } else {
-                    props.join(", ")
-                }
-            };
-            differences.push(format!(
-                "schema {name} changed\n    snapshot: {}\n    live:     {}",
-                describe(ours),
-                describe(theirs)
-            ));
-        }
+        field_changes(&format!("schema {name}"), ours, theirs, &mut differences);
     }
 
     if !differences.is_empty() {

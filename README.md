@@ -9,6 +9,13 @@ search interactively or automate it with JSON and CSV.
 [Command reference](https://jchultarsky101.github.io/pcli2/book/commands.html) ·
 [Changelog](https://github.com/jchultarsky101/pcli2/blob/main/CHANGELOG.md)
 
+## New in 3.1.0
+
+- Inspect a model’s file size, part counts and geometry with `pcli2 asset get --path "/Parts/bracket.stl" --details`.
+- Assign new uploads to a collection with `--collection-id` or `--collection-key` on `asset create` and `asset create-batch`.
+- Compare two or more folders with [cross-folder duplication reports](https://jchultarsky101.github.io/pcli2/book/reports.html#creating-a-duplication-report).
+- Check invitation status with `pcli2 user list --columns email,sign_up_status,invitation_bounced`.
+
 ## Install
 
 Choose an installer for **macOS, Linux, or Windows** from the

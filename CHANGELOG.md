@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-29
+
 ### Fixed
 - `--columns` works with CSV output from `folder geometric-match`, `folder part-match` and `folder visual-match`. It was ignored, and unknown column names were accepted. An unknown name is now an error, and the header row is printed only with `--headers`, as in other commands. Without `--metadata`, an unknown name is reported before the search starts.
 - `--columns` prefers an exact header name over one that differs only in letter case, so metadata columns such as `REF_Supplier` and `REF_supplier` can both be selected.
@@ -1440,7 +1442,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Configuration management
 - Context management for multi-tenant support
 
-[Unreleased]: https://github.com/jchultarsky101/pcli2/compare/v3.1.0...develop
+[Unreleased]: https://github.com/jchultarsky101/pcli2/compare/v3.1.1...develop
+[3.1.1]: https://github.com/jchultarsky101/pcli2/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/jchultarsky101/pcli2/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/jchultarsky101/pcli2/compare/v2.9.1...v3.0.0
 [0.2.20]: https://github.com/physna/pcli2/compare/v0.2.19...v0.2.20

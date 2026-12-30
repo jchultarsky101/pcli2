@@ -112,6 +112,72 @@ fn note_csv_format(table: bool, options: &mut OutputFormatOptions) {
     }
 }
 
+/// Where each wanted column is in the header. An exact name wins over one that
+/// differs in letter case, since metadata names can differ in nothing else.
+fn pick_columns(
+    wanted: &[String],
+    header: &[String],
+) -> Result<Vec<usize>, crate::error::CliError> {
+    wanted
+        .iter()
+        .map(|name| {
+            header
+                .iter()
+                .position(|h| h == name)
+                .or_else(|| header.iter().position(|h| h.eq_ignore_ascii_case(name)))
+                // A typo must not quietly hand a script every column instead.
+                .ok_or_else(|| {
+                    crate::error::CliError::MissingRequiredArgument(format!(
+                        "--columns: there is no column '{}'; this output has {}",
+                        name,
+                        header.join(", ")
+                    ))
+                })
+        })
+        .collect()
+}
+
+/// `--columns` for reports that stream their rows to stdout instead of passing
+/// finished text to [`print_output`]: resolved against the header once, then
+/// applied to each row.
+pub(crate) struct RowSelection {
+    /// The columns to keep, in order; `None` keeps them all.
+    picked: Option<Vec<usize>>,
+    /// Whether to print the header row.
+    pub(crate) print_header: bool,
+}
+
+impl RowSelection {
+    /// Resolve `--columns` against the full header. `with_headers` is the format's
+    /// own option, which is forced on while columns are selected by header name.
+    pub(crate) fn new(
+        header: &[String],
+        with_headers: bool,
+    ) -> Result<Self, crate::error::CliError> {
+        let shape = CSV_SHAPE.lock().expect("not poisoned");
+        if shape.columns.is_empty() {
+            return Ok(Self {
+                picked: None,
+                print_header: with_headers,
+            });
+        }
+        Ok(Self {
+            picked: Some(pick_columns(&shape.columns, header)?),
+            print_header: shape.table || shape.user_headers,
+        })
+    }
+
+    pub(crate) fn apply<'a>(&self, row: &'a [String]) -> std::borrow::Cow<'a, [String]> {
+        match &self.picked {
+            None => std::borrow::Cow::Borrowed(row),
+            Some(picked) => picked
+                .iter()
+                .map(|&i| row.get(i).cloned().unwrap_or_default())
+                .collect(),
+        }
+    }
+}
+
 /// Apply `--columns` and the table layout to CSV text; anything else passes
 /// through untouched.
 fn reshape_csv_output(text: &str) -> String {
@@ -136,24 +202,13 @@ fn reshape_csv_output(text: &str) -> String {
     }
 
     if !shape.columns.is_empty() {
-        let header = rows[0].clone();
-        let mut picked = Vec::new();
-        for wanted in &shape.columns {
-            match header.iter().position(|h| h.eq_ignore_ascii_case(wanted)) {
-                Some(index) => picked.push(index),
-                None => {
-                    // A typo must not quietly hand a script every column instead.
-                    crate::error_utils::report_cli_error(
-                        &crate::error::CliError::MissingRequiredArgument(format!(
-                            "--columns: there is no column '{}'; this output has {}",
-                            wanted,
-                            header.join(", ")
-                        )),
-                    );
-                    std::process::exit(crate::exit_codes::PcliExitCode::UsageError.code());
-                }
+        let picked = match pick_columns(&shape.columns, &rows[0]) {
+            Ok(picked) => picked,
+            Err(error) => {
+                crate::error_utils::report_cli_error(&error);
+                std::process::exit(error.exit_code().code());
             }
-        }
+        };
         if !picked.is_empty() {
             rows = rows
                 .into_iter()

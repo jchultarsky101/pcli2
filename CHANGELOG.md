@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `--columns` works with CSV output from `folder geometric-match`, `folder part-match` and `folder visual-match`. It was ignored, and unknown column names were accepted. An unknown name is now an error, and the header row is printed only with `--headers`, as in other commands. Without `--metadata`, an unknown name is reported before the search starts.
+- `--columns` prefers an exact header name over one that differs only in letter case, so metadata columns such as `REF_Supplier` and `REF_supplier` can both be selected.
+
 ### Security
 - Update `zbus` to 5.19.2 and `zvariant` to 5.15.2 for RUSTSEC-2026-0724, RUSTSEC-2026-0740 and RUSTSEC-2026-0741. Only Linux builds from source with the `os-keyring` feature use them; the released binaries are not affected.
 

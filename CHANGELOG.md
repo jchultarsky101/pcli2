@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.2] - 2026-12-30
+
+### Fixed
+- `asset visual-match` warns on stderr when it returns as many matches as `--limit` allows, as `folder visual-match` does. A list cut short looked complete.
+- The warning `asset text-match` prints when `--limit` cuts the results short is written like other warnings: as JSON with `--error-format json`, and not at all with `--quiet`. It was always plain text.
+
 ## [3.1.1] - 2026-12-29
 
 ### Fixed
@@ -1442,7 +1448,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Configuration management
 - Context management for multi-tenant support
 
-[Unreleased]: https://github.com/jchultarsky101/pcli2/compare/v3.1.1...develop
+[Unreleased]: https://github.com/jchultarsky101/pcli2/compare/v3.1.2...develop
+[3.1.2]: https://github.com/jchultarsky101/pcli2/compare/v3.1.1...v3.1.2
 [3.1.1]: https://github.com/jchultarsky101/pcli2/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/jchultarsky101/pcli2/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/jchultarsky101/pcli2/compare/v2.9.1...v3.0.0

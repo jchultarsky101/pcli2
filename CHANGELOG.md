@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `asset visual-match` warns on stderr when it returns as many matches as `--limit` allows, as `folder visual-match` does. A list cut short looked complete.
+- The warning `asset text-match` prints when `--limit` cuts the results short is written like other warnings: as JSON with `--error-format json`, and not at all with `--quiet`. It was always plain text.
+
 ## [3.1.1] - 2026-12-29
 
 ### Fixed

@@ -667,6 +667,15 @@ pub async fn part_match_asset(sub_matches: &ArgMatches) -> Result<(), CliError> 
     Ok(())
 }
 
+/// Warn that a visual search stopped at `--limit`. Visual search ranks every
+/// asset, so a full page almost always means there were more.
+fn report_visual_limit_reached(asset_name: &str, limit: usize) {
+    error_utils::report_warning(&format!(
+        "Visual search for asset {} returned the --limit of {} matches; further matches were not fetched",
+        asset_name, limit
+    ));
+}
+
 /// Perform visual matching on a single asset.
 ///
 /// This function handles the "asset match visual" command, finding visually
@@ -722,6 +731,9 @@ pub async fn visual_match_asset(sub_matches: &ArgMatches) -> Result<(), CliError
         .api()
         .visual_search(&tenant_uuid, &asset.uuid(), limit, threshold, &[])
         .await?;
+    if search_results.matches.len() >= limit {
+        report_visual_limit_reached(&asset.name(), limit);
+    }
 
     // Load configuration to get the UI base URL
     let configuration =
@@ -1622,11 +1634,7 @@ async fn search_folders<M: FolderMatch>(
                     if let Some(limit) = kind.limit() {
                         if matches.len() >= limit {
                             under_progress(multi_progress.as_ref().map(|(mp, _)| mp), || {
-                                error_utils::report_warning(&format!(
-                                    "Visual search for asset {} returned the --limit of {} matches; further matches were not fetched",
-                                    asset.name(),
-                                    limit
-                                ))
+                                report_visual_limit_reached(&asset.name(), limit)
                             });
                         }
                     }
@@ -2223,10 +2231,10 @@ pub async fn text_match(sub_matches: &ArgMatches) -> Result<(), CliError> {
     // Warn on stderr (so piped stdout data is unaffected) when the limit
     // truncated the result set.
     if truncated {
-        eprintln!(
-            "⚠️  Result limit reached: showing the first {} matching assets; increase --limit to retrieve more",
+        error_utils::report_warning(&format!(
+            "Result limit reached: showing the first {} matching assets; increase --limit to retrieve more",
             search_results.matches.len()
-        );
+        ));
     }
 
     // Load configuration to get the UI base URL

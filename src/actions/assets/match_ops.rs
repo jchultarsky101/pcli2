@@ -1812,6 +1812,16 @@ pub async fn geometric_match_folder(sub_matches: &ArgMatches) -> Result<(), CliE
     let with_metadata = format_params.format_options.with_metadata || is_xls;
     let with_groups = sub_matches.get_flag("groups");
 
+    // Metadata columns are only known after the search. Without them the header is
+    // fixed, so a typo in --columns fails here and not after minutes of searching.
+    if matches!(format, crate::format::OutputFormat::Csv(_)) && !with_metadata {
+        let mut headers = crate::model::GeometricMatchPair::csv_header();
+        if with_groups {
+            crate::match_groups::add_group_columns(&mut headers, &mut []);
+        }
+        crate::format::RowSelection::new(&headers, with_headers)?;
+    }
+
     let Some(mut run) =
         search_folders::<crate::model::GeometricMatch>(sub_matches, FolderMatchKind::Geometric)
             .await?
@@ -1922,10 +1932,11 @@ pub async fn geometric_match_folder(sub_matches: &ArgMatches) -> Result<(), CliE
                 crate::match_groups::add_group_columns(&mut headers, &mut rows);
             }
 
+            let selection = crate::format::RowSelection::new(&headers, with_headers)?;
             let mut wtr = csv_stdout_writer();
 
-            if with_headers {
-                if let Err(e) = wtr.serialize(headers.as_slice()) {
+            if selection.print_header {
+                if let Err(e) = wtr.serialize(selection.apply(&headers).as_ref()) {
                     return Err(CliError::from(CliActionError::FormattingError(
                         crate::format::FormattingError::CsvError(e),
                     )));
@@ -1935,7 +1946,8 @@ pub async fn geometric_match_folder(sub_matches: &ArgMatches) -> Result<(), CliE
             run.report_progress.start_rows("Writing CSV", rows.len());
             for (index, row) in rows.iter().enumerate() {
                 run.report_progress.set_row(index);
-                if let Err(e) = wtr.serialize(crate::format::guard_csv_row(row).as_ref()) {
+                let row = selection.apply(row);
+                if let Err(e) = wtr.serialize(crate::format::guard_csv_row(&row).as_ref()) {
                     return Err(CliError::from(CliActionError::FormattingError(
                         crate::format::FormattingError::CsvError(e),
                     )));
@@ -2055,8 +2067,6 @@ fn write_pair_report<P: ReportPair>(
         return Ok(());
     };
 
-    let mut wtr = csv_stdout_writer();
-
     // Every metadata key present on either side of any pair, sorted, so every row
     // has the same columns.
     let mut header_metadata_keys = Vec::new();
@@ -2073,17 +2083,20 @@ fn write_pair_report<P: ReportPair>(
         header_metadata_keys = sorted_keys;
     }
 
-    if with_headers {
-        let mut headers = P::header();
-        for key in &header_metadata_keys {
-            headers.push(format!("REF_{}", key.to_uppercase()));
-            headers.push(format!("CAN_{}", key.to_uppercase()));
-        }
-        wtr.serialize(headers.as_slice()).map_err(|e| {
-            CliError::from(CliActionError::FormattingError(
-                crate::format::FormattingError::CsvError(e),
-            ))
-        })?;
+    let mut headers = P::header();
+    for key in &header_metadata_keys {
+        headers.push(format!("REF_{}", key.to_uppercase()));
+        headers.push(format!("CAN_{}", key.to_uppercase()));
+    }
+    let selection = crate::format::RowSelection::new(&headers, with_headers)?;
+    let mut wtr = csv_stdout_writer();
+    if selection.print_header {
+        wtr.serialize(selection.apply(&headers).as_ref())
+            .map_err(|e| {
+                CliError::from(CliActionError::FormattingError(
+                    crate::format::FormattingError::CsvError(e),
+                ))
+            })?;
     }
 
     let total_rows = pairs.len();
@@ -2106,7 +2119,8 @@ fn write_pair_report<P: ReportPair>(
                 );
             }
         }
-        wtr.serialize(crate::format::guard_csv_row(&values).as_ref())
+        let row = selection.apply(&values);
+        wtr.serialize(crate::format::guard_csv_row(&row).as_ref())
             .map_err(|e| {
                 CliError::from(CliActionError::FormattingError(
                     crate::format::FormattingError::CsvError(e),
@@ -2128,6 +2142,11 @@ async fn pair_match_folder<P: ReportPair>(
     let format_params = crate::format_utils::FormatParams::from_args(sub_matches);
     let with_metadata = format_params.format_options.with_metadata;
     let with_headers = format_params.format_options.with_headers;
+
+    // As in `geometric_match_folder`: report a --columns typo before searching.
+    if matches!(format_params.format, crate::format::OutputFormat::Csv(_)) && !with_metadata {
+        crate::format::RowSelection::new(&P::header(), with_headers)?;
+    }
 
     let Some(mut run) = search_folders::<crate::model::PartMatch>(sub_matches, kind).await? else {
         return Ok(());

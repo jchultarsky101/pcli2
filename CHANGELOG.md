@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
-- Update `zbus` to 5.19.1 for RUSTSEC-2026-0724. Only Linux builds from source with the `os-keyring` feature use it; the released binaries are not affected.
+- Update `zbus` to 5.19.2 and `zvariant` to 5.15.2 for RUSTSEC-2026-0724, RUSTSEC-2026-0740 and RUSTSEC-2026-0741. Only Linux builds from source with the `os-keyring` feature use them; the released binaries are not affected.
 
 ## [3.1.0] - 2026-12-19
 

@@ -116,7 +116,7 @@ pcli2 asset dependency-diff  # Diff the dependency trees of two assets
 pcli2 asset resolve-dependency  # Link a missing dependency of an assembly to an existing asset
 pcli2 asset geometric-match  # Find geometrically similar assets
 pcli2 asset part-match       # Find part matches for an asset
-pcli2 asset visual-match     # Find visually similar assets (--limit N, default 100; --threshold N size filter, default 80)
+pcli2 asset visual-match     # Find visually similar assets (--limit N, default 100, warns on stderr when reached; --threshold N size filter, default 80)
 pcli2 asset text-match       # Find assets using text search (--limit N, default 1000; warns on stderr when more matches exist)
 pcli2 asset similarity       # Match scores between two specific assets (--reference-* and --candidate-*)
 pcli2 asset reprocess        # Reprocess an asset to refresh its analysis

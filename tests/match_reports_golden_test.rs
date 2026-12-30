@@ -176,3 +176,111 @@ fn visual_match_reports_are_unchanged() {
         check(&format!("visual_{shape}"), "visual-match", "visual", extra);
     }
 }
+
+/// Run a folder match over the mock folder with `extra` arguments. Also tells
+/// whether it searched; the mocks only know while their server is alive.
+fn run(command: &str, kind: &str, extra: &[&str]) -> (std::process::Output, bool) {
+    let mut cli = MockCli::new();
+    let _folder = parts_folder(&mut cli);
+    let searches = search_mocks(&mut cli, kind);
+    let output = cli
+        .cmd()
+        .args(["folder", command, "--folder-path", "/Parts"])
+        .args(["--threshold", "80", "--concurrent", "1", "--format", "csv"])
+        .args(extra)
+        .output()
+        .unwrap();
+    let searched = searches.iter().any(|search| search.matched());
+    (output, searched)
+}
+
+const FOLDER_MATCHES: &[(&str, &str)] = &[
+    ("geometric-match", "geometric"),
+    ("part-match", "part"),
+    ("visual-match", "visual"),
+];
+
+fn selected(command: &str, kind: &str, extra: &[&str]) -> String {
+    let (output, _) = run(command, kind, extra);
+    assert!(output.status.success(), "{command}: {output:?}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn folder_matches_print_only_the_requested_columns_in_order() {
+    let rows = "/Parts/b.stl,/Parts/a.stl\n/Parts/c.stl,/Parts/b.stl\n";
+    let columns = ["--columns", "candidate_asset_path,REFERENCE_ASSET_PATH"];
+    for (command, kind) in FOLDER_MATCHES {
+        // Without --headers the header is used to pick columns, but not printed.
+        assert_eq!(selected(command, kind, &columns), rows, "{command}");
+        assert_eq!(
+            selected(command, kind, &[&columns[..], &["--headers"]].concat()),
+            format!("CANDIDATE_ASSET_PATH,REFERENCE_ASSET_PATH\n{rows}"),
+            "{command}"
+        );
+    }
+}
+
+#[test]
+fn folder_matches_select_metadata_and_group_columns() {
+    for (command, kind) in FOLDER_MATCHES {
+        assert_eq!(
+            selected(
+                command,
+                kind,
+                &["--metadata", "--columns", "CAN_MATERIAL,REF_WEIGHT"]
+            ),
+            "Steel,12.5\nBrass,12.7\n",
+            "{command}"
+        );
+    }
+    assert_eq!(
+        selected(
+            "geometric-match",
+            "geometric",
+            &["--groups", "--columns", "GROUP_SIZE,CANDIDATE_ASSET_PATH"]
+        ),
+        "3,/Parts/b.stl\n3,/Parts/c.stl\n"
+    );
+}
+
+#[test]
+fn folder_matches_reject_an_unknown_column() {
+    for (command, kind) in FOLDER_MATCHES {
+        for metadata in [false, true] {
+            let mut extra = vec!["--columns", "nope"];
+            if metadata {
+                extra.push("--metadata");
+            }
+            let (output, searched) = run(command, kind, &extra);
+            assert_eq!(output.status.code(), Some(64), "{command}: {output:?}");
+            assert!(output.stdout.is_empty(), "{command}: {output:?}");
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(stderr.contains("no column 'nope'"), "{command}: {stderr}");
+            assert!(stderr.contains("COMPARISON_URL"), "{command}: {stderr}");
+            // Metadata columns are only known after the search; without them a
+            // typo is reported before any search is made.
+            assert_eq!(searched, metadata, "{command}");
+        }
+    }
+}
+
+#[test]
+fn an_exact_column_name_wins_over_a_case_insensitive_one() {
+    let mut cli = MockCli::new();
+    let parts = id(9);
+    let mut asset = asset_json(id(1), "/Parts/a.stl", "finished", false);
+    asset["metadata"] = serde_json::json!({"Supplier": "first", "supplier": "second"});
+    let _folder = cli.folders(&[(parts, "Parts", None)]);
+    let _assets = cli.assets_in(Some(parts), &[asset]);
+    let _searches = search_mocks(&mut cli, "geometric");
+    let output = cli
+        .cmd()
+        .args(["folder", "geometric-match", "--folder-path", "/Parts"])
+        .args(["--format", "csv", "--metadata"])
+        .args(["--columns", "REF_supplier,REF_Supplier"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "second,first\n");
+}

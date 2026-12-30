@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `--columns` works with CSV output from `folder geometric-match`, `folder part-match` and `folder visual-match`. It was ignored, and unknown column names were accepted. Without `--metadata`, an unknown name is reported before the search starts.
+- `--columns` prefers an exact header name over one that differs only in letter case, so metadata columns such as `REF_Supplier` and `REF_supplier` can both be selected.
+
 ## [3.1.0] - 2026-12-19
 
 ### Added

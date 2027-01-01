@@ -23,7 +23,7 @@ jobs:
   formula:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       # Exercise the same transformation on a known cargo-dist release in PRs.
@@ -49,7 +49,7 @@ jobs:
           brew install local/pcli2/pcli2
           brew test local/pcli2/pcli2
           echo "FORMULA=$formula" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         with:
           repository: jchultarsky101/homebrew-pcli2
